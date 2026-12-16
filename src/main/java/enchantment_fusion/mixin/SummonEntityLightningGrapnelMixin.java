@@ -3,6 +3,7 @@ package enchantment_fusion.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import enchantment_fusion.mechanics.signatures.GrapnelChanneling;
+import enchantment_fusion.mechanics.signatures.NoFireLightning;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -22,8 +23,11 @@ public abstract class SummonEntityLightningGrapnelMixin {
     private Entity ef$observeSummonedEntity(EntityType<?> type, ServerLevel spawnLevel, BlockPos pos, EntitySpawnReason reason,
                                             Operation<Entity> original, ServerLevel level, int rank, EnchantedItemInUse item,
                                             Entity affected, Vec3 position) {
-        Entity spawned = original.call(type, spawnLevel, pos, reason);
-        GrapnelChanneling.summoned(level, item, affected, position, spawned);
-        return spawned;
+        NoFireLightning.Summon summon = NoFireLightning.beginSummon(type, spawnLevel, pos, item, affected);
+        try {
+            Entity spawned = original.call(type, spawnLevel, pos, reason);
+            GrapnelChanneling.summoned(level, item, affected, position, spawned);
+            return spawned;
+        } finally { NoFireLightning.endSummon(summon); }
     }
 }

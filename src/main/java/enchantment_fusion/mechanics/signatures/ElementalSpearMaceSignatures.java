@@ -78,7 +78,9 @@ public final class ElementalSpearMaceSignatures {
             }
             case "clear_sky_thunder", "thunder_iaido" -> {
                 if (fullChargeMelee && target != null && level.canSeeSky(target.blockPosition())) {
-                    AberrantRegistry.spawnLightning(level, target.position());
+                    if ("clear_sky_thunder".equals(sigId) && NoFireLightning.isSelected(pair))
+                        AberrantRegistry.spawnLightningWithoutBlockFire(level, target.position());
+                    else AberrantRegistry.spawnLightning(level, target.position());
                 } else if (fullChargeMelee && target != null) {
                     target.hurtServer(level, level.damageSources().magic(), 3.5F);
                     Vec3 jolt = target.position().subtract(player.position()).normalize().scale(0.45D);

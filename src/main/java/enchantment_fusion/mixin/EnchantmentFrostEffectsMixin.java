@@ -17,6 +17,7 @@ import enchantment_fusion.mechanics.signatures.GrapnelThorns;
 import enchantment_fusion.mechanics.signatures.GrapnelChanneling;
 import enchantment_fusion.mechanics.signatures.GrapnelLoyalty;
 import enchantment_fusion.mechanics.signatures.GrapnelFrost;
+import enchantment_fusion.mechanics.signatures.NoFireLightning;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
@@ -76,6 +77,7 @@ public abstract class EnchantmentFrostEffectsMixin {
         Enchantment enchantment = (Enchantment) (Object) this;
         GrapnelThorns.Scope thorns = GrapnelThorns.begin(enchantment, level, enchantmentLevel, item, side, victim, source);
         GrapnelChanneling.Effect channel = GrapnelChanneling.beginPostEffect(enchantment, level, enchantmentLevel, item, side, victim, source);
+        NoFireLightning.Scope noFire = NoFireLightning.beginPost(enchantment, level, enchantmentLevel, item, side, victim, source);
         boolean completed = false;
         try {
             if (!FireThornsSkills.suppressInstantThorns(enchantment, level, item, side, victim, source)) {
@@ -87,19 +89,26 @@ public abstract class EnchantmentFrostEffectsMixin {
             }
             completed = true;
         } finally {
-            try { GrapnelChanneling.endEffect(channel, completed); }
-            finally { GrapnelThorns.finish(thorns, completed); }
+            try { NoFireLightning.end(noFire); }
+            finally {
+                try { GrapnelChanneling.endEffect(channel, completed); }
+                finally { GrapnelThorns.finish(thorns, completed); }
+            }
         }
     }
 
     @WrapMethod(method = "onHitBlock")
     private void ef$observeChannelingBlock(ServerLevel level, int rank, EnchantedItemInUse item, Entity projectile,
                                            Vec3 position, BlockState state, Operation<Void> original) {
-        GrapnelChanneling.Effect effect = GrapnelChanneling.beginBlockEffect((Enchantment) (Object) this,
-            level, rank, item, projectile, position, state);
+        Enchantment enchantment = (Enchantment) (Object) this;
+        GrapnelChanneling.Effect effect = GrapnelChanneling.beginBlockEffect(enchantment, level, rank, item, projectile, position, state);
+        NoFireLightning.Scope noFire = NoFireLightning.beginBlock(enchantment, level, rank, item, projectile);
         boolean completed = false;
         try { original.call(level, rank, item, projectile, position, state); completed = true; }
-        finally { GrapnelChanneling.endEffect(effect, completed); }
+        finally {
+            try { NoFireLightning.end(noFire); }
+            finally { GrapnelChanneling.endEffect(effect, completed); }
+        }
     }
 
     @WrapMethod(method = "runLocationChangedEffects")

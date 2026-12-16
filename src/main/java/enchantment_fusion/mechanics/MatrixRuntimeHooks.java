@@ -57,6 +57,7 @@ import enchantment_fusion.mechanics.signatures.MeleeLightningSkills;
 import enchantment_fusion.mechanics.signatures.MeleeWindSkills;
 import enchantment_fusion.mechanics.signatures.GrapnelSkills;
 import enchantment_fusion.mechanics.signatures.ThunderRailSkills;
+import enchantment_fusion.mechanics.signatures.NoFireLightning;
 import enchantment_fusion.mechanics.signatures.GrapnelLooting;
 import enchantment_fusion.mechanics.signatures.PrimaryLocationProjection;
 import enchantment_fusion.mechanics.signatures.FortuneBankSkills;
@@ -161,6 +162,7 @@ public final class MatrixRuntimeHooks {
             MeleeWindSkills.clearServer();
             GrapnelSkills.clearServer();
             ThunderRailSkills.clearServer();
+            NoFireLightning.clearServer();
             PrimaryLocationProjection.clearServer(server);
             FortuneBankSkills.clear();
         });

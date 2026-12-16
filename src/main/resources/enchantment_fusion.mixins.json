@@ -45,6 +45,7 @@
     "LivingEntityFireThornsMixin",
     "LivingEntityFrostProtectionMixin",
     "LivingEntityLootProvenanceMixin",
+    "LightningNoFireMixin",
     "LootItemFunctionsProvenanceMixin",
     "LootChanceProvenanceMixin",
     "LootPoolChanceProvenanceMixin",

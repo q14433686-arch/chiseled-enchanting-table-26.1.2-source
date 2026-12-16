@@ -229,7 +229,17 @@ public final class AberrantRegistry {
     }
 
     public static void spawnLightning(ServerLevel level, Vec3 pos) {
+        spawnLightning(level, pos, false);
+    }
+
+    /** For the selected no-block-fire direction only; unrelated bolts keep vanilla behavior. */
+    public static void spawnLightningWithoutBlockFire(ServerLevel level, Vec3 pos) {
+        spawnLightning(level, pos, true);
+    }
+
+    private static void spawnLightning(ServerLevel level, Vec3 pos, boolean noBlockFire) {
         LightningBolt bolt = new LightningBolt(EntityType.LIGHTNING_BOLT, level);
+        if (noBlockFire) enchantment_fusion.mechanics.signatures.NoFireLightning.mark(bolt);
         bolt.setPos(pos.x, pos.y, pos.z);
         level.addFreshEntity(bolt);
     }
