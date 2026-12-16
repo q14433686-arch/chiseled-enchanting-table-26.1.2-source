@@ -24,6 +24,7 @@ import java.util.Set;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -67,11 +68,20 @@ public abstract class ProjectileImpactFusionMixin implements ProjectileLaunchWea
         this.ef$launchWeapon = (weapon == null || weapon.isEmpty()) ? ItemStack.EMPTY : weapon.copyWithCount(1);
     }
 
+    @Inject(method = "setOwner(Lnet/minecraft/world/entity/EntityReference;)V", at = @At("TAIL"))
+    private void ef$observeAnyOwnerChange(@Nullable EntityReference<Entity> owner, CallbackInfo ci) {
+        Projectile self = (Projectile) (Object) this;
+        if (self.level() instanceof ServerLevel level) {
+            ProjectilePathTracker.observeProjectileOwner(level, self, owner == null ? null : owner.getUUID());
+        }
+    }
+
     @Inject(method = "setOwner(Lnet/minecraft/world/entity/Entity;)V", at = @At("TAIL"))
     private void ef$captureLaunchWeaponOnOwnerBind(@Nullable Entity owner, CallbackInfo ci) {
         Projectile self = (Projectile) (Object) this;
         if (!(self.level() instanceof ServerLevel serverLevel) || !(owner instanceof ServerPlayer shooter)
-            || MeleeSilkIntercept.isolateLauncherEffects(self)) {
+            || MeleeSilkIntercept.isolateLauncherEffects(self)
+            || !ProjectilePathTracker.permitsProjectileAttribution(serverLevel, self, shooter)) {
             return;
         }
         ItemStack firedFrom = ef$actualWeapon(self);
@@ -121,7 +131,8 @@ public abstract class ProjectileImpactFusionMixin implements ProjectileLaunchWea
     ) {
         Projectile self = (Projectile) (Object) this;
         if (!(self.level() instanceof ServerLevel serverLevel) || !(self.getOwner() instanceof ServerPlayer shooter)
-            || MeleeSilkIntercept.isolateLauncherEffects(self)) {
+            || MeleeSilkIntercept.isolateLauncherEffects(self)
+            || !ProjectilePathTracker.permitsProjectileAttribution(serverLevel, self, shooter)) {
             return;
         }
         if (self.getType() == EntityType.FISHING_BOBBER) {
@@ -225,7 +236,8 @@ public abstract class ProjectileImpactFusionMixin implements ProjectileLaunchWea
         if (weapon == null || weapon.isEmpty() || hitResult.getType() == HitResult.Type.MISS) {
             return;
         }
-        if (!(self.level() instanceof ServerLevel serverLevel) || !(self.getOwner() instanceof ServerPlayer shooter)) {
+        if (!(self.level() instanceof ServerLevel serverLevel) || !(self.getOwner() instanceof ServerPlayer shooter)
+            || !ProjectilePathTracker.permitsProjectileAttribution(serverLevel, self, shooter)) {
             return;
         }
 
@@ -235,7 +247,7 @@ public abstract class ProjectileImpactFusionMixin implements ProjectileLaunchWea
         }
 
         Vec3 hitPos = hitResult.getLocation();
-        CachedFlightPath cachedPath = ProjectilePathTracker.recordStep(
+        CachedFlightPath cachedPath = ProjectilePathTracker.recordAttributedStep(
             self.getUUID(),
             shooter.getUUID(),
             serverLevel.dimension(),
@@ -246,6 +258,9 @@ public abstract class ProjectileImpactFusionMixin implements ProjectileLaunchWea
             serverLevel.getGameTime(),
             self.isInWater()
         );
+        // A real projectile may have changed owner without passing our reflection hook.
+        // Do not use its original owner's path or launcher as the new owner's evidence.
+        if (cachedPath == null) return;
         ProjectilePathTracker.checkAndTriggerCrossPathResonance(serverLevel, shooter, cachedPath, 4.5F);
         applyProjectilePathSignatures(serverLevel, shooter, weapon, cachedPath);
 

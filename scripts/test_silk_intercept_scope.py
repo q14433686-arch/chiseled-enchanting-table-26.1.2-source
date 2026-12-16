@@ -117,6 +117,23 @@ class SilkInterceptScopeTest(unittest.TestCase):
         self.assertIn("MeleeSilkIntercept.isolateLauncherEffects(direct)",
                       source("src/main/java/enchantment_fusion/mechanics/signatures/HeavyCrushSkill.java"))
 
+    def test_path_history_is_sealed_on_observed_owner_change_not_deleted(self):
+        tracker = source("src/main/java/enchantment_fusion/mechanics/ProjectilePathTracker.java")
+        for fragment in ("boolean attributionSealed", "ownerId.equals(owner)", "attributionSealed = true",
+                         "if (attributionSealed) return", "recordAttributedStep(",
+                         "observeProjectileOwner(", "permitsProjectileAttribution("):
+            self.assertIn(fragment, tracker)
+        impact = source("src/main/java/enchantment_fusion/mixin/ProjectileImpactFusionMixin.java")
+        self.assertIn('setOwner(Lnet/minecraft/world/entity/EntityReference;)V', impact)
+        self.assertIn("owner == null ? null : owner.getUUID()", impact)
+        self.assertIn("ProjectilePathTracker.observeProjectileOwner", impact)
+        self.assertIn("ProjectilePathTracker.recordAttributedStep(", impact)
+        self.assertIn("if (cachedPath == null) return", impact)
+        runtime = source("src/main/java/enchantment_fusion/mechanics/MatrixRuntimeHooks.java")
+        self.assertIn("if (path != null && CrossDomainTransmutations.hasAnyTransmutedEnchants(weapon))", runtime)
+        probe = source("src/clientSmoke/java/enchantment_fusion/smoke/MeleeSilkInterceptProbe.java")
+        self.assertIn("retainedPath.attributionSealed()", probe)
+
     def test_lifecycle_priority_and_probe_wiring(self):
         skill = source("src/main/java/enchantment_fusion/mechanics/signatures/MeleeSilkIntercept.java")
         self.assertIn("SignatureCatalog.resolve(pair).isEmpty()", skill)

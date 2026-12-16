@@ -105,6 +105,21 @@ final class MeleeSilkInterceptProbe {
             charge(player, true); request(player); swing(player, InteractionHand.MAIN_HAND);
             require(!held(ghost), "A phantom arrow cannot become real ammunition"); ghost.discard();
 
+            // The protected EntityReference setter must notice even a temporary null owner.
+            Arrow ownerChange = arrow(player, shooter, created);
+            var ownerPath = ProjectilePathTracker.recordAttributedStep(ownerChange.getUUID(), shooter.getUUID(), level.dimension(),
+                ProjectilePathTracker.PathSourceKind.ARROW, ownerChange.getWeaponItem(), ownerChange.position(),
+                ownerChange.getDeltaMovement(), level.getGameTime(), false);
+            require(ownerPath != null, "Prepare a path before the owner changes");
+            var beforeChange = ownerPath.snapshotSamples();
+            ownerChange.setOwner((Entity) null); ownerChange.setOwner(shooter);
+            require(ownerPath.attributionSealed() && ProjectilePathTracker.recordAttributedStep(ownerChange.getUUID(),
+                shooter.getUUID(), level.dimension(), ProjectilePathTracker.PathSourceKind.ARROW, ownerChange.getWeaponItem(),
+                ownerChange.position().add(2, 0, 0), ownerChange.getDeltaMovement(), level.getGameTime(), false) == null
+                && ownerPath.snapshotSamples().equals(beforeChange),
+                "A temporary null owner seals the old path even when the original shooter returns");
+            ownerChange.discard();
+
             Arrow original = arrow(player, shooter, created); Vec3 incoming = original.getDeltaMovement();
             ItemStack pickup = original.getPickupItemStackOrigin(), pickupValue = pickup.copy(), launcher = original.getWeaponItem();
             charge(player, true); swing(player, InteractionHand.MAIN_HAND);
@@ -269,9 +284,9 @@ final class MeleeSilkInterceptProbe {
             require(target.getHealth() < health && villager.getHealth() == safeHealth,
                 "The original arrow must pass a protected villager without harm and actually damage the eligible target");
             var retainedPath = ProjectilePathTracker.getPath(reflected.getUUID()).orElseThrow();
-            require(retainedPath == oldPath && retainedPath.ownerId().equals(shooter.getUUID())
+            require(retainedPath == oldPath && retainedPath.ownerId().equals(shooter.getUUID()) && retainedPath.attributionSealed()
                 && retainedPath.snapshotSamples().equals(oldSamples) && ItemStack.matches(retainedPath.weaponSnapshot(), reflectedWeapon),
-                "Reflection preserves the prepared original-owner history without appending a new owner's impact");
+                "Reflection seals the prepared original-owner history without deleting it or appending a new owner's impact");
             reflected.discard();
 
             SpectralArrow spectral = new SpectralArrow(level, shooter, new ItemStack(Items.SPECTRAL_ARROW), null);

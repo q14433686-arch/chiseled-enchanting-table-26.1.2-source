@@ -627,8 +627,8 @@ public final class MatrixRuntimeHooks {
                             weapon = acc.ef$getLaunchWeapon();
                         }
                         if (weapon != null && !weapon.isEmpty() && (hasCustomFusionOrTransmute(weapon) || playerHasAnyEquippedFusion(player))) {
-                            ProjectilePathTracker.recordProjectileStep(serverLevel, proj, player, weapon);
-                            if (CrossDomainTransmutations.hasAnyTransmutedEnchants(weapon)) {
+                            var path = ProjectilePathTracker.recordProjectileStep(serverLevel, proj, player, weapon);
+                            if (path != null && CrossDomainTransmutations.hasAnyTransmutedEnchants(weapon)) {
                                 CrossDomainTransmutations.onProjectileTick(serverLevel, proj, player, weapon);
                             }
                         }

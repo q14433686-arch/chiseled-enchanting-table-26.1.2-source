@@ -90,6 +90,10 @@ public final class ProjectilePathTracker {
         private final Set<UUID> sweptHitEntities = ConcurrentHashMap.newKeySet();
         private final Set<UUID> crossResonatedPaths = ConcurrentHashMap.newKeySet();
         private volatile boolean completed;
+        // An observed ownership/dimension/type change ends the original sampling window.
+        // Retain the immutable history and any already-scheduled echoes, but never bridge
+        // across the unobserved interval if the original owner later regains the projectile.
+        private volatile boolean attributionSealed;
         private volatile long expireGameTime;
         @Nullable
         private volatile Vec3 impactPos;
@@ -139,6 +143,10 @@ public final class ProjectilePathTracker {
             return completed;
         }
 
+        public boolean attributionSealed() {
+            return attributionSealed;
+        }
+
         public long expireGameTime() {
             return expireGameTime;
         }
@@ -164,7 +172,22 @@ public final class ProjectilePathTracker {
             return sweptHitEntities;
         }
 
+        private synchronized boolean permitsAttribution(@Nullable UUID owner, ResourceKey<Level> world, PathSourceKind kind) {
+            if (!ownerId.equals(owner) || !dimension.equals(world) || sourceKind != kind) {
+                attributionSealed = true;
+            }
+            return !attributionSealed;
+        }
+
+        private synchronized boolean appendAttributed(UUID owner, ResourceKey<Level> world, PathSourceKind kind,
+                                                       Vec3 pos, Vec3 velocity, long gameTime, boolean inWater) {
+            if (!permitsAttribution(owner, world, kind)) return false;
+            appendSample(pos, velocity, gameTime, inWater);
+            return true;
+        }
+
         synchronized void appendSample(Vec3 pos, Vec3 velocity, long gameTime, boolean inWater) {
+            if (attributionSealed) return;
             if (!samples.isEmpty()) {
                 Vec3 last = samples.get(samples.size() - 1).pos();
                 if (last.distanceToSqr(pos) < 0.015D) {
@@ -181,6 +204,7 @@ public final class ProjectilePathTracker {
         }
 
         synchronized void markCompleted(@Nullable Vec3 finalPos, long gameTime) {
+            if (attributionSealed) return;
             if (finalPos != null) {
                 this.impactPos = finalPos;
                 appendSample(finalPos, Vec3.ZERO, gameTime, false);
@@ -273,18 +297,46 @@ public final class ProjectilePathTracker {
         return path;
     }
 
-    public static CachedFlightPath recordProjectileStep(
+    /**
+     * Record a real projectile only while its original cached attribution still matches.
+     * An existing foreign history is neither overwritten nor returned to the caller.
+     * The UUID, owner, dimension and kind must all be server-observed; this does not
+     * establish that an uncached projectile was legitimately fired by its current owner.
+     */
+    public static @Nullable CachedFlightPath recordAttributedStep(
+        UUID pathId, UUID ownerId, ResourceKey<Level> dimension, PathSourceKind kind,
+        ItemStack weaponSnapshot, Vec3 pos, Vec3 velocity, long gameTime, boolean inWater
+    ) {
+        CachedFlightPath path = PATH_CACHE.computeIfAbsent(pathId,
+            id -> new CachedFlightPath(id, ownerId, dimension, kind, weaponSnapshot, gameTime));
+        return path.appendAttributed(ownerId, dimension, kind, pos, velocity, gameTime, inWater) ? path : null;
+    }
+
+    /** Observe even a non-player or null new owner, including vanilla's EntityReference deflection path. */
+    public static void observeProjectileOwner(ServerLevel level, Projectile projectile, @Nullable UUID newOwner) {
+        CachedFlightPath path = PATH_CACHE.get(projectile.getUUID());
+        if (path != null) path.permitsAttribution(newOwner, level.dimension(), classifyProjectile(projectile));
+    }
+
+    /** A missing path is not proof of launch; an existing incompatible one is evidence to fail closed. */
+    public static boolean permitsProjectileAttribution(ServerLevel level, Projectile projectile, ServerPlayer owner) {
+        if (projectile.level() != level || owner.level() != level || projectile.getOwner() != owner) return false;
+        CachedFlightPath path = PATH_CACHE.get(projectile.getUUID());
+        return path == null || path.permitsAttribution(owner.getUUID(), level.dimension(), classifyProjectile(projectile));
+    }
+
+    public static @Nullable CachedFlightPath recordProjectileStep(
         ServerLevel level,
         Projectile projectile,
         ServerPlayer owner,
         ItemStack weaponSnapshot
     ) {
-        PathSourceKind kind = classifyProjectile(projectile);
-        return recordStep(
+        if (!permitsProjectileAttribution(level, projectile, owner)) return null;
+        return recordAttributedStep(
             projectile.getUUID(),
             owner.getUUID(),
             level.dimension(),
-            kind,
+            classifyProjectile(projectile),
             weaponSnapshot,
             projectile.position(),
             projectile.getDeltaMovement(),
