@@ -49,6 +49,7 @@ import enchantment_fusion.mechanics.signatures.MeleeDisarmSkills;
 import enchantment_fusion.mechanics.signatures.LootingFireSeedSkills;
 import enchantment_fusion.mechanics.signatures.EmberHarvestSkills;
 import enchantment_fusion.mechanics.signatures.ThunderRailSkills;
+import enchantment_fusion.mechanics.signatures.ThunderAnchorSkills;
 import enchantment_fusion.mechanics.signatures.MeleeGuardSkills;
 import enchantment_fusion.mechanics.signatures.MeleeWorkSkills;
 import enchantment_fusion.mechanics.signatures.MeleeMendingSkills;
@@ -357,6 +358,9 @@ public final class FusionTooltipRenderer {
             boolean thunderRail = ThunderRailSkills.matches(pair);
             boolean legacyThunderRailCarrier = !stack.is(FusionItems.FUSED_ENCHANTED_BOOK) && thunderRail
                 && !ThunderRailSkills.applies(pair, stack);
+            boolean thunderAnchor = ThunderAnchorSkills.isPair(pair);
+            boolean legacyThunderAnchorCarrier = !stack.is(FusionItems.FUSED_ENCHANTED_BOOK) && thunderAnchor
+                && !ThunderAnchorSkills.applies(pair, stack);
             boolean meleeGuardTemplate = MeleeGuardSkills.matches(pair);
             boolean legacyMeleeGuardCarrier = !stack.is(FusionItems.FUSED_ENCHANTED_BOOK) && meleeGuardTemplate
                 && !MeleeGuardSkills.applies(pair, stack);
@@ -522,7 +526,8 @@ public final class FusionTooltipRenderer {
                     ? (MeleeDisarmSkills.isPair(pair) ? "skill.enchantment_fusion.melee_disarm" : "skill.enchantment_fusion.melee_pursuit")
                     : lootingFireSeed && !legacyLootingFireCarrier ? "skill.enchantment_fusion.looting_fire_seed"
                     : emberHarvest && !legacyEmberHarvestCarrier ? "skill.enchantment_fusion.ember_harvest"
-                    : thunderRail && !legacyThunderRailCarrier ? "skill.enchantment_fusion.thunder_rail" : sigOpt.get().titleKey());
+                    : thunderRail && !legacyThunderRailCarrier ? "skill.enchantment_fusion.thunder_rail"
+                    : thunderAnchor && !legacyThunderAnchorCarrier ? "skill.enchantment_fusion.thunder_anchor" : sigOpt.get().titleKey());
                 lines.add(Component.translatable(
                     "tooltip.enchantment_fusion.pair_signature",
                     sigTitle,
@@ -545,7 +550,8 @@ public final class FusionTooltipRenderer {
                         ? meleeImpulseTooltip(pair) : lootingFireSeed && !legacyLootingFireCarrier
                         ? "tooltip.enchantment_fusion.looting_fire_seed" : emberHarvest && !legacyEmberHarvestCarrier
                         ? "tooltip.enchantment_fusion.ember_harvest" : thunderRail && !legacyThunderRailCarrier
-                        ? "tooltip.enchantment_fusion.thunder_rail" : sigOpt.get().descKey()).withStyle(ChatFormatting.AQUA));
+                        ? "tooltip.enchantment_fusion.thunder_rail" : thunderAnchor && !legacyThunderAnchorCarrier
+                        ? "tooltip.enchantment_fusion.thunder_anchor" : sigOpt.get().descKey()).withStyle(ChatFormatting.AQUA));
                 }
             } else {
                 lines.add(Component.translatable(
@@ -675,7 +681,7 @@ public final class FusionTooltipRenderer {
                 lines.add(Component.translatable("tooltip.enchantment_fusion.legacy_melee_wear_carrier")
                     .withStyle(ChatFormatting.GOLD));
             }
-            if (legacyThunderRailCarrier) {
+            if (legacyThunderRailCarrier || legacyThunderAnchorCarrier) {
                 lines.add(Component.translatable("tooltip.enchantment_fusion.legacy_grapnel_carrier").withStyle(ChatFormatting.GOLD));
             }
             if (legacyEmberHarvestCarrier) {

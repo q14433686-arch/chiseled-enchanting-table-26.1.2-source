@@ -1224,5 +1224,8 @@
   "tooltip.enchantment_fusion.ember_harvest": "Fire Aspect ▷ Looting: after an eligible enemy burns for one second, crouch and land a fully charged hit to extinguish it and mark it for six seconds. Defeat it with the same weapon for up to three additional plain ordinary items from its verified death loot. Fire Aspect remains on other hits.",
   "skill.enchantment_fusion.thunder_rail": "Twin-Anchor Thunder Rail",
   "tooltip.enchantment_fusion.thunder_rail": "Riptide ▷ Channeling: complete a real Riptide dash to leave two short-lived anchors. Use Riptide again with the same trident to discharge a clear, harmless-to-blocks rail against eligible enemies. Requires water or rain; normal Riptide wear applies.",
-  "message.enchantment_fusion.thunder_rail_marked": "Two thunder anchors set; use Riptide again."
+  "message.enchantment_fusion.thunder_rail_marked": "Two thunder anchors set; use Riptide again.",
+  "skill.enchantment_fusion.thunder_anchor": "Thunder Anchor Dash",
+  "tooltip.enchantment_fusion.thunder_anchor": "Channeling ▷ Riptide: a real thrown trident that damages an eligible enemy leaves an anchor for 10 seconds. Recover that same trident, then crouch-charge and release in water or rain to dash toward a clear anchor within 24 blocks. A real arrival shocks nearby eligible enemies. Native Channeling keeps its thunderstorm conditions and can affect entities; its selected lightning does not place fire blocks.",
+  "message.enchantment_fusion.thunder_anchor_ready": "Thunder anchor ready; crouch-use the recovered trident in water or rain."
 }

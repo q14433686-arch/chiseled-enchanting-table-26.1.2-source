@@ -40,11 +40,14 @@ public final class ChannelingTridentPrimary {
             || owner.level() != level || trident.level() != level || trident.getWeaponItem() != stack) return 0;
         FusedPair lure = GrapnelChanneling.selected(stack);
         FusedPair lightning = MeleeLightningSkills.primaryProjectile(level, stack, trident);
+        FusedPair anchor = ThunderAnchorSkills.selected(stack);
         int result = highestLevel(lure == null ? 0 : lure.primaryLevel(), lightning == null ? 0 : lightning.primaryLevel());
-        if (lure != null) {
+        result = highestLevel(result, anchor == null ? 0 : anchor.primaryLevel());
+        if (lure != null || anchor != null) {
             for (FusedPair pair : stack.getOrDefault(FusionDataComponents.FUSED_PAIRS, FusedEnchantmentList.EMPTY).pairs())
                 if (GrapnelChanneling.CHANNELING.equals(pair.primaryId())
-                    && (GrapnelSkills.applies(pair, stack) || MeleeLightningSkills.applies(pair, stack))) result = Math.max(result, pair.primaryLevel());
+                    && (GrapnelSkills.applies(pair, stack) || MeleeLightningSkills.applies(pair, stack)
+                        || ThunderAnchorSkills.applies(pair, stack))) result = Math.max(result, pair.primaryLevel());
             for (RetainedEnchant retained : stack.getOrDefault(FusionDataComponents.RETAINED_ENCHANTS, List.<RetainedEnchant>of()))
                 if (GrapnelChanneling.CHANNELING.equals(retained.id())) result = Math.max(result, retained.level());
         }

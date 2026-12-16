@@ -1224,5 +1224,8 @@
   "tooltip.enchantment_fusion.ember_harvest": "Verbrennung ▷ Plünderung: Brennt ein zulässiger Gegner eine Sekunde, löscht ein voll aufgeladener Treffer beim Schleichen das Feuer und markiert ihn sechs Sekunden. Besiege ihn mit derselben Waffe für bis zu drei zusätzliche einfache Gegenstände aus seiner bestätigten gewöhnlichen Beute. Verbrennung bleibt bei anderen Treffern.",
   "skill.enchantment_fusion.thunder_rail": "Doppelanker-Donnerbahn",
   "tooltip.enchantment_fusion.thunder_rail": "Sog ▷ Entladung: Ein echter Sog-Vorstoß hinterlässt kurz zwei Anker. Setze Sog mit demselben Dreizack erneut ein, um eine freie elektrische Bahn gegen zulässige Gegner zu entladen; Blöcke bleiben unverändert. Wasser oder Regen und normaler Verschleiß sind nötig.",
-  "message.enchantment_fusion.thunder_rail_marked": "Zwei Donneranker gesetzt; Sog erneut einsetzen."
+  "message.enchantment_fusion.thunder_rail_marked": "Zwei Donneranker gesetzt; Sog erneut einsetzen.",
+  "skill.enchantment_fusion.thunder_anchor": "Blitzanker-Stoß",
+  "tooltip.enchantment_fusion.thunder_anchor": "Entladung ▷ Sog: Trifft der tatsächlich geworfene Dreizack einen zulässigen Gegner und verursacht Schaden, bleibt 10 Sekunden ein Anker. Hebe denselben Dreizack auf und lade ihn schleichend in Wasser oder Regen, um zu einem freien Anker innerhalb von 24 Blöcken zu stoßen. Erst die tatsächliche Ankunft schockt zulässige Gegner. Normale Entladung benötigt Gewitter und wirkt auf Wesen; ihr Blitz dieser Fusion setzt keine Feuerblöcke.",
+  "message.enchantment_fusion.thunder_anchor_ready": "Blitzanker bereit; den aufgehobenen Dreizack in Wasser oder Regen schleichend benutzen."
 }

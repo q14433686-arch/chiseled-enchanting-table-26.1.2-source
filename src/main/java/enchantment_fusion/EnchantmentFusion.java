@@ -28,6 +28,7 @@ import enchantment_fusion.mechanics.signatures.MeleeImpulseSkills;
 import enchantment_fusion.mechanics.signatures.LootingFireSeedSkills;
 import enchantment_fusion.mechanics.signatures.EmberHarvestSkills;
 import enchantment_fusion.mechanics.signatures.ThunderRailSkills;
+import enchantment_fusion.mechanics.signatures.ThunderAnchorSkills;
 import enchantment_fusion.mechanics.signatures.MeleeGuardSkills;
 import enchantment_fusion.mechanics.signatures.MeleeWorkSkills;
 import enchantment_fusion.mechanics.signatures.MeleeMendingSkills;
@@ -97,6 +98,7 @@ public final class EnchantmentFusion implements ModInitializer {
         MeleeWindSkills.init();
         GrapnelSkills.init();
         ThunderRailSkills.init();
+        ThunderAnchorSkills.init();
         FusionBlocks.init();
         FusionItems.init();
         FusionBlockEntities.init();

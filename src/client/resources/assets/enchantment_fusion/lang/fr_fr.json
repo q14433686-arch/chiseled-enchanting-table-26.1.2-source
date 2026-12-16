@@ -1224,5 +1224,8 @@
   "tooltip.enchantment_fusion.ember_harvest": "Aura de feu ▷ Butin : après une seconde de combustion d’un ennemi admissible, frappez accroupi et à pleine charge pour l’éteindre et le marquer six secondes. Avec la même arme, éliminez-le pour obtenir jusqu’à trois objets ordinaires supplémentaires de son butin confirmé. Aura de feu reste active sur les autres coups.",
   "skill.enchantment_fusion.thunder_rail": "Rail de foudre à deux ancres",
   "tooltip.enchantment_fusion.thunder_rail": "Impulsion ▷ Canalisation : une véritable ruée laisse deux ancres temporaires. Réutilisez Impulsion avec le même trident pour décharger un rail dégagé sur les ennemis admissibles, sans modifier les blocs. Eau ou pluie requise et usure normale.",
-  "message.enchantment_fusion.thunder_rail_marked": "Deux ancres posées ; réutilisez Impulsion."
+  "message.enchantment_fusion.thunder_rail_marked": "Deux ancres posées ; réutilisez Impulsion.",
+  "skill.enchantment_fusion.thunder_anchor": "Ruée vers l’ancre électrique",
+  "tooltip.enchantment_fusion.thunder_anchor": "Canalisation ▷ Impulsion : un vrai trident lancé qui blesse un ennemi admissible laisse une ancre pendant 10 secondes. Récupérez ce même trident, puis chargez-le accroupi dans l’eau ou sous la pluie pour foncer vers une ancre dégagée à 24 blocs ou moins. Seule une arrivée réelle électrocute les ennemis admissibles proches. La canalisation normale exige un orage et affecte les entités ; son éclair dans cette fusion ne place pas de blocs de feu.",
+  "message.enchantment_fusion.thunder_anchor_ready": "Ancre électrique prête ; utilisez le trident récupéré accroupi dans l’eau ou sous la pluie."
 }

@@ -1224,5 +1224,8 @@
   "tooltip.enchantment_fusion.ember_harvest": "Aspecto flamejante ▷ Saque: após um inimigo válido queimar por um segundo, acerte agachado com carga completa para apagá-lo e marcá-lo por seis segundos. Derrote-o com a mesma arma para obter até três itens comuns extras de seu saque confirmado. Aspecto flamejante permanece nos outros golpes.",
   "skill.enchantment_fusion.thunder_rail": "Trilho de trovão de duas âncoras",
   "tooltip.enchantment_fusion.thunder_rail": "Correnteza ▷ Condutividade: conclua uma investida real para deixar duas âncoras temporárias. Use Correnteza de novo com o mesmo tridente para descarregar um trilho desobstruído contra inimigos válidos, sem alterar blocos. Requer água ou chuva e desgaste normal.",
-  "message.enchantment_fusion.thunder_rail_marked": "Duas âncoras prontas; use Correnteza novamente."
+  "message.enchantment_fusion.thunder_rail_marked": "Duas âncoras prontas; use Correnteza novamente.",
+  "skill.enchantment_fusion.thunder_anchor": "Investida à âncora elétrica",
+  "tooltip.enchantment_fusion.thunder_anchor": "Canalização ▷ Correnteza: um tridente realmente lançado que fere um inimigo elegível deixa uma âncora por 10 segundos. Recupere o mesmo tridente e carregue-o agachado na água ou na chuva para avançar até uma âncora desobstruída em até 24 blocos. Só a chegada real eletrocuta inimigos elegíveis próximos. A canalização normal exige tempestade e afeta entidades; o raio desta fusão não coloca blocos de fogo.",
+  "message.enchantment_fusion.thunder_anchor_ready": "Âncora elétrica pronta; use o tridente recuperado agachado na água ou na chuva."
 }

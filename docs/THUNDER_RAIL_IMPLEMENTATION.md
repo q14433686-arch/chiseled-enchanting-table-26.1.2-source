@@ -1,6 +1,6 @@
 # 第 13 组：激流主位的双锚雷轨（候选）
 
-这是 **激流 ▷ 引雷**，仅在数据包选择旧签名 `thunder_avatar` 且载体实际为三叉戟时接管。另一顺序的雷锚突进尚未实现；旧 `clear_sky_thunder` 仍召唤真实闪电，[定向防火候选](NO_FIRE_LIGHTNING_SAFETY.md)尚待编译及游戏验证，不能将两顺序都宣传为已满足不放火要求。
+这是 **激流 ▷ 引雷**，仅在数据包选择旧签名 `thunder_avatar` 且载体实际为三叉戟时接管。另一顺序的[雷锚突进](THUNDER_ANCHOR_IMPLEMENTATION.md)仍是未游戏验证的候选；选中正向真实闪电的[定向防火](NO_FIRE_LIGHTNING_SAFETY.md)已通过目标编译但尚待游戏验证，不能将两顺序宣传为已经验收。
 
 ## 真实动作与双锚
 

@@ -8,6 +8,7 @@ import enchantment_fusion.mechanics.signatures.MeleeLightningSkills;
 import enchantment_fusion.mechanics.signatures.GrapnelTridentFlight;
 import enchantment_fusion.mechanics.signatures.GrapnelRiptide;
 import enchantment_fusion.mechanics.signatures.GrapnelLoyalty;
+import enchantment_fusion.mechanics.signatures.ThunderAnchorRecovery;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.Holder;
@@ -41,11 +42,15 @@ public abstract class TridentChargeHeavyCrushMixin {
     private boolean ef$observeRiptideRelease(ItemStack stack, Level level, LivingEntity user, int remaining, Operation<Boolean> original) {
         GrapnelRiptide.Release release = GrapnelRiptide.begin(stack, level, user, remaining);
         GrapnelLoyalty.Release loyalty = GrapnelLoyalty.beginRelease(stack, level, user, remaining);
+        ThunderAnchorRecovery.Release anchor = ThunderAnchorRecovery.beginRelease(stack, level, user, remaining);
         boolean result = false, completed = false;
         try { result = original.call(stack, level, user, remaining); completed = true; return result; }
         finally {
-            try { GrapnelLoyalty.endRelease(loyalty, result, completed); }
-            finally { GrapnelRiptide.end(release, result, completed); }
+            try { ThunderAnchorRecovery.endRelease(anchor, result, completed); }
+            finally {
+                try { GrapnelLoyalty.endRelease(loyalty, result, completed); }
+                finally { GrapnelRiptide.end(release, result, completed); }
+            }
         }
     }
 
@@ -63,14 +68,15 @@ public abstract class TridentChargeHeavyCrushMixin {
         target = "Lnet/minecraft/world/item/enchantment/EnchantmentHelper;pickHighestLevel(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/core/component/DataComponentType;)Ljava/util/Optional;"))
     private Optional<Holder<SoundEvent>> ef$projectRiptideSound(ItemStack stack, DataComponentType<List<Holder<SoundEvent>>> effect,
         Operation<Optional<Holder<SoundEvent>>> original, ItemStack weapon, Level world, LivingEntity user, int remaining) {
-        return GrapnelRiptide.projectSound(stack, world, effect, original.call(stack, effect));
+        return GrapnelRiptide.projectSound(stack, world, user, effect, original.call(stack, effect));
     }
 
     @WrapOperation(method = "releaseUsing", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/world/entity/player/Player;push(DDD)V"))
     private void ef$observeRiptideImpulse(Player player, double x, double y, double z, Operation<Void> original) {
         GrapnelRiptide.Push push = GrapnelRiptide.beginPush(player, x, y, z); boolean completed = false;
-        try { original.call(player, x, y, z); completed = true; }
+        var requested = push == null ? new net.minecraft.world.phys.Vec3(x, y, z) : push.requested();
+        try { original.call(player, requested.x, requested.y, requested.z); completed = true; }
         finally { GrapnelRiptide.endPush(push, completed); }
     }
 
@@ -83,6 +89,7 @@ public abstract class TridentChargeHeavyCrushMixin {
         MeleeLightningSkills.launched(projectile, owner, consumed);
         GrapnelTridentFlight.launched(projectile, owner, consumed);
         GrapnelLoyalty.spawned(projectile, owner, consumed);
+        ThunderAnchorRecovery.spawned(projectile, owner, consumed);
         return projectile;
     }
 }

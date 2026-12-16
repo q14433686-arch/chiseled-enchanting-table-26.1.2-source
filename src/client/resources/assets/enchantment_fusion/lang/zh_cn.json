@@ -1224,5 +1224,8 @@
   "tooltip.enchantment_fusion.ember_harvest": "火焰附加 ▷ 抢夺：合格敌人持续燃烧一秒后，潜行满蓄命中可抽走火焰、熄灭并留下六秒焚印。用同一武器击杀它，可从该敌人经确认的普通掉落中额外获得最多三件无特殊数据的物品。其他命中保留火焰附加。",
   "skill.enchantment_fusion.thunder_rail": "双锚雷轨",
   "tooltip.enchantment_fusion.thunder_rail": "激流 ▷ 引雷：完成一次真实激流突进，在起点和终点留下短暂电锚；持同一三叉戟再次使用激流，让无遮挡的两锚连成雷轨，电击合格敌人，不改方块。需要水或雨，并正常消耗耐久。",
-  "message.enchantment_fusion.thunder_rail_marked": "双锚已就位，再次使用激流释放雷轨。"
+  "message.enchantment_fusion.thunder_rail_marked": "双锚已就位，再次使用激流释放雷轨。",
+  "skill.enchantment_fusion.thunder_anchor": "雷锚突进",
+  "tooltip.enchantment_fusion.thunder_anchor": "引雷 ▷ 激流：普通投出三叉戟并击伤合格敌人后，留下10秒雷锚。捡回同一支三叉戟，在水中或雨中潜行蓄力释放，即可朝24格内无遮挡的雷锚突进；实际抵达时电击附近合格敌人。原版引雷仍需雷暴，真实闪电仍影响实体；本方向闪电不放置火方块。",
+  "message.enchantment_fusion.thunder_anchor_ready": "雷锚已就绪；在水中或雨中潜行使用捡回的三叉戟。"
 }

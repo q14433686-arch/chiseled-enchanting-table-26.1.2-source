@@ -1224,5 +1224,8 @@
   "tooltip.enchantment_fusion.ember_harvest": "Aspecto ígneo ▷ Botín: tras arder un enemigo válido durante un segundo, golpéalo agachado y con carga completa para apagarlo y marcarlo seis segundos. Derrótalo con la misma arma para obtener hasta tres objetos comunes adicionales de su botín confirmado. Aspecto ígneo permanece en otros golpes.",
   "skill.enchantment_fusion.thunder_rail": "Raíl de trueno de dos anclas",
   "tooltip.enchantment_fusion.thunder_rail": "Propulsión acuática ▷ Conductividad: completa una embestida real para dejar dos anclas breves. Usa Propulsión acuática otra vez con el mismo tridente para descargar un raíl despejado contra enemigos válidos, sin alterar bloques. Requiere agua o lluvia y desgaste normal.",
-  "message.enchantment_fusion.thunder_rail_marked": "Dos anclas colocadas; vuelve a usar Propulsión acuática."
+  "message.enchantment_fusion.thunder_rail_marked": "Dos anclas colocadas; vuelve a usar Propulsión acuática.",
+  "skill.enchantment_fusion.thunder_anchor": "Embestida al ancla eléctrica",
+  "tooltip.enchantment_fusion.thunder_anchor": "Conductividad ▷ Propulsión acuática: si el tridente realmente lanzado daña a un enemigo válido, deja un ancla durante 10 segundos. Recupera ese mismo tridente y cárgalo agachado en agua o lluvia para impulsarte hacia un ancla despejada a 24 bloques o menos. Solo al llegar de verdad electrocuta a enemigos válidos cercanos. La conductividad normal requiere tormenta y afecta a entidades; el rayo de esta fusión no coloca bloques de fuego.",
+  "message.enchantment_fusion.thunder_anchor_ready": "Ancla eléctrica lista; usa agachado el tridente recuperado en agua o lluvia."
 }

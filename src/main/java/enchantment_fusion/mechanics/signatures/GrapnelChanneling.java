@@ -166,7 +166,8 @@ public final class GrapnelChanneling {
         if (stack == null || stack.isEmpty() || !(projectile instanceof ThrownTrident trident)
             || !(trident.getOwner() instanceof ServerPlayer owner) || owner.level() != level || trident.level() != level
             || trident.getWeaponItem() != stack || MatrixEffectExecutor.isExecuting()
-            || (selected(stack) == null && MeleeLightningSkills.primaryProjectile(level, stack, projectile) == null)) return null;
+            || (selected(stack) == null && ThunderAnchorSkills.selected(stack) == null
+                && MeleeLightningSkills.primaryProjectile(level, stack, projectile) == null)) return null;
         Chain chain = new Chain(previous, kind, level, owner, trident, stack, affected, source, position, state);
         CHAIN.set(chain); return chain;
     }

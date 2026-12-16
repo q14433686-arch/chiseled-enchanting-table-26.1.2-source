@@ -30,8 +30,9 @@ public final class GrapnelTridentFlight {
         ItemStack stack = trident.getWeaponItem();
         if (stack == null || stack.isEmpty() || consumed == null || !ItemStack.matches(stack, consumed)) return;
         List<FusedPair> pairs = stack.getOrDefault(FusionDataComponents.FUSED_PAIRS, FusedEnchantmentList.EMPTY).pairs().stream()
-            .filter(pair -> (GrapnelImpact.IMPALING.equals(pair.primaryId()) || GrapnelChanneling.isPair(pair)
-                || GrapnelLoyalty.isPair(pair)) && GrapnelSkills.applies(pair, stack)).toList();
+            .filter(pair -> ((GrapnelImpact.IMPALING.equals(pair.primaryId()) || GrapnelChanneling.isPair(pair)
+                || GrapnelLoyalty.isPair(pair)) && GrapnelSkills.applies(pair, stack))
+                || ThunderAnchorSkills.applies(pair, stack)).toList();
         if (!pairs.isEmpty()) FLIGHTS.put(trident, new Flight(owner.getUUID(), owner.level().dimension(), stack, pairs,
             owner.level().getGameTime() + 1200L));
     }
@@ -42,7 +43,7 @@ public final class GrapnelTridentFlight {
             && flight.dimension().equals(owner.level().dimension()) && owner.level().getGameTime() < flight.expires()
             && projectile.isAlive() && projectile.level() == owner.level() && owner.level().getEntity(projectile.getUUID()) == projectile
             && projectile.getOwner() == owner && projectile.getWeaponItem() == stack && flight.stack() == stack
-            && flight.pairs().contains(pair) && GrapnelSkills.applies(pair, stack)
+            && flight.pairs().contains(pair) && (GrapnelSkills.applies(pair, stack) || ThunderAnchorSkills.applies(pair, stack))
             && stack.getOrDefault(FusionDataComponents.FUSED_PAIRS, FusedEnchantmentList.EMPTY).pairs().contains(pair);
     }
     public static boolean valid(ServerPlayer owner, ThrownTrident projectile, ItemStack stack) {

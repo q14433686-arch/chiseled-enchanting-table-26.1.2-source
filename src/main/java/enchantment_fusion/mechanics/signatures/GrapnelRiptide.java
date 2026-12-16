@@ -50,14 +50,18 @@ public final class GrapnelRiptide {
         final @Nullable Release previous; final ServerPlayer owner; final ServerLevel level;
         final ItemStack stack; final FusedPair pair; final EquipmentSlot slot; final long tick;
         boolean ambiguous, effectSeen, querySeen, queryCompleted, pushed; int queryDepth; Vec3 impulse;
+        @Nullable ThunderAnchorSkills.Guidance guidance;
         Release(@Nullable Release previous, ServerPlayer owner, ItemStack stack, FusedPair pair, EquipmentSlot slot) {
             this.previous = previous; this.owner = owner; this.level = owner.level(); this.stack = stack; this.pair = pair;
             this.slot = slot; this.tick = level.getGameTime();
         }
     }
     public static final class Push {
-        final Release release; final Vec3 before, requested;
-        Push(Release release, Vec3 before, Vec3 requested) { this.release = release; this.before = before; this.requested = requested; }
+        final Release release; final Vec3 before, requested; final @Nullable ThunderAnchorSkills.Guidance guidance;
+        Push(Release release, Vec3 before, Vec3 requested, @Nullable ThunderAnchorSkills.Guidance guidance) {
+            this.release = release; this.before = before; this.requested = requested; this.guidance = guidance;
+        }
+        public Vec3 requested() { return requested; }
     }
     private static final class Pending {
         final ItemStack stack; final FusedPair pair; final EquipmentSlot slot; final ResourceKey<Level> dimension;
@@ -99,11 +103,15 @@ public final class GrapnelRiptide {
             if (isPair(pair) && GrapnelSkills.applies(pair, stack) && (best == null || pair.primaryLevel() > best.primaryLevel())) best = pair;
         return best;
     }
-    /** Shared primary projection: the same real Riptide release can back another dedicated direction. */
-    private static @Nullable FusedPair selectedRelease(@Nullable ItemStack stack) {
+    /** Primary Riptide always behaves normally; the secondary is exposed only while crouching. */
+    private static @Nullable FusedPair selectedRelease(@Nullable ItemStack stack, LivingEntity user) {
         FusedPair grapnel = selected(stack), rail = ThunderRailSkills.selected(stack);
-        if (grapnel == null) return rail;
-        return rail == null || grapnel.primaryLevel() >= rail.primaryLevel() ? grapnel : rail;
+        FusedPair primary = grapnel == null ? rail : rail == null || grapnel.primaryLevel() >= rail.primaryLevel() ? grapnel : rail;
+        if (primary != null) return primary;
+        return user instanceof Player player && player.isShiftKeyDown() ? ThunderAnchorSkills.selected(stack) : null;
+    }
+    private static int riptideRank(FusedPair pair) {
+        return ThunderAnchorSkills.isPair(pair) ? pair.secondaryLevel() : pair.primaryLevel();
     }
     private static boolean ready(ServerPlayer owner) {
         return owner.isAlive() && !owner.isCreative() && !owner.isSpectator() && !owner.isPassenger()
@@ -116,16 +124,16 @@ public final class GrapnelRiptide {
                 .noneMatch(retained -> RIPTIDE.equals(retained.id()));
     }
     private static boolean equipped(ServerPlayer owner, ItemStack stack, FusedPair pair, EquipmentSlot slot) {
-        return owner.getItemBySlot(slot) == stack && pair.equals(selectedRelease(stack)) && unambiguous(stack);
+        return owner.getItemBySlot(slot) == stack && pair.equals(selectedRelease(stack, owner)) && unambiguous(stack);
     }
     public static boolean hasEquipped(ServerPlayer owner) { return selected(owner.getMainHandItem()) != null || selected(owner.getOffhandItem()) != null; }
 
     /** Preserve absent primary at vanilla's own strength query; never repeat an existing native enchantment. */
     public static float project(ItemStack stack, LivingEntity user, float strength) {
-        FusedPair pair = selectedRelease(stack); if (pair == null || !Float.isFinite(strength)) return strength;
+        FusedPair pair = selectedRelease(stack, user); if (pair == null || !Float.isFinite(strength)) return strength;
         Holder<Enchantment> enchantment = FusionStationOperations.lookupEnchantment(user.registryAccess(), RIPTIDE).orElse(null);
         if (enchantment == null || stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).getLevel(enchantment) > 0) return strength;
-        int level = pair.primaryLevel();
+        int level = riptideRank(pair);
         for (FusedPair other : stack.getOrDefault(FusionDataComponents.FUSED_PAIRS, FusedEnchantmentList.EMPTY).pairs())
             if (RIPTIDE.equals(other.primaryId())) level = Math.max(level, other.primaryLevel());
         for (RetainedEnchant retained : stack.getOrDefault(FusionDataComponents.RETAINED_ENCHANTS, List.<RetainedEnchant>of()))
@@ -135,12 +143,12 @@ public final class GrapnelRiptide {
         return value.floatValue();
     }
     /** Sound is a separate data-pack effect; merge with other native sound sources by highest rank. */
-    public static Optional<Holder<SoundEvent>> projectSound(ItemStack stack, Level world,
+    public static Optional<Holder<SoundEvent>> projectSound(ItemStack stack, Level world, LivingEntity user,
         DataComponentType<List<Holder<SoundEvent>>> component, Optional<Holder<SoundEvent>> nativeSound) {
-        FusedPair pair = selectedRelease(stack); if (pair == null) return nativeSound;
+        FusedPair pair = selectedRelease(stack, user); if (pair == null) return nativeSound;
         Holder<Enchantment> enchantment = FusionStationOperations.lookupEnchantment(world.registryAccess(), RIPTIDE).orElse(null);
         if (enchantment == null || stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).getLevel(enchantment) > 0) return nativeSound;
-        int level = pair.primaryLevel();
+        int level = riptideRank(pair);
         for (FusedPair other : stack.getOrDefault(FusionDataComponents.FUSED_PAIRS, FusedEnchantmentList.EMPTY).pairs())
             if (RIPTIDE.equals(other.primaryId())) level = Math.max(level, other.primaryLevel());
         for (RetainedEnchant retained : stack.getOrDefault(FusionDataComponents.RETAINED_ENCHANTS, List.<RetainedEnchant>of()))
@@ -158,7 +166,7 @@ public final class GrapnelRiptide {
             || owner.getUseItemRemainingTicks() != remaining || stack.getUseDuration(user) - remaining < 10
             || !owner.isInWaterOrRain() || stack.nextDamageWillBreak()) return null;
         EquipmentSlot slot = owner.getUsedItemHand() == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND;
-        FusedPair pair = selectedRelease(stack);
+        FusedPair pair = selectedRelease(stack, owner);
         if (owner.getItemBySlot(slot) != stack || pair == null || !unambiguous(stack)) return null;
         Release release = new Release(previous, owner, stack, pair, slot); CURRENT.set(release); return release;
     }
@@ -181,7 +189,7 @@ public final class GrapnelRiptide {
         if (release == null || release.queryDepth != 1 || random != release.owner.getRandom()
             || !FusionStationOperations.lookupEnchantment(release.level.registryAccess(), RIPTIDE)
                 .map(holder -> holder.value() == enchantment).orElse(false)) return;
-        if (release.effectSeen || rank != release.pair.primaryLevel()) release.ambiguous = true;
+        if (release.effectSeen || rank != riptideRank(release.pair)) release.ambiguous = true;
         release.effectSeen = true;
         if (!Float.isFinite(before) || !Float.isFinite(after) || after <= before) release.ambiguous = true;
     }
@@ -189,13 +197,21 @@ public final class GrapnelRiptide {
         Release release = CURRENT.get();
         if (release == null || release.owner != player) return null;
         if (release.pushed) release.ambiguous = true;
-        return new Push(release, player.getDeltaMovement(), new Vec3(x, y, z));
+        Vec3 requested = new Vec3(x, y, z);
+        ThunderAnchorSkills.Guidance guidance = null;
+        if (ThunderAnchorSkills.isPair(release.pair) && !release.ambiguous && release.effectSeen && release.querySeen
+            && release.queryCompleted && release.queryDepth == 0 && ready(release.owner)
+            && release.level == release.owner.level() && release.tick == release.level.getGameTime()
+            && equipped(release.owner, release.stack, release.pair, release.slot))
+            guidance = ThunderAnchorSkills.prepare(release.owner, release.stack, release.pair, release.slot, requested);
+        return new Push(release, player.getDeltaMovement(), guidance == null ? requested : guidance.requested(), guidance);
     }
     public static void endPush(@Nullable Push push, boolean completed) {
         if (push == null) return;
         Release release = push.release; Vec3 delta = release.owner.getDeltaMovement().subtract(push.before);
+        if (push.guidance != null) ThunderAnchorSkills.synchronize(push.guidance);
         if (CURRENT.get() != release || !completed || !matchesDirection(delta, push.requested)) release.ambiguous = true;
-        else { release.pushed = true; release.impulse = delta; }
+        else { release.pushed = true; release.impulse = delta; release.guidance = push.guidance; }
     }
     public static void end(@Nullable Release release, boolean result, boolean completed) {
         if (release == null) return;
@@ -206,7 +222,9 @@ public final class GrapnelRiptide {
             || release.queryDepth != 0 || !release.pushed || release.impulse == null || !ready(owner) || owner.level() != release.level
             || release.tick != release.level.getGameTime() || !equipped(owner, release.stack, release.pair, release.slot)
             || !owner.isAutoSpinAttack() || owner.getWeaponItem() != release.stack) return;
-        if (ThunderRailSkills.matches(release.pair)) {
+        if (ThunderAnchorSkills.isPair(release.pair)) {
+            ThunderAnchorSkills.released(release.guidance, release.impulse);
+        } else if (ThunderRailSkills.matches(release.pair)) {
             ThunderRailSkills.released(owner, release.stack, release.pair, release.slot, release.impulse);
         } else if (PENDING.containsKey(owner.getUUID()) || PENDING.size() < MAX_PENDING) {
             PENDING.put(owner.getUUID(), new Pending(release));

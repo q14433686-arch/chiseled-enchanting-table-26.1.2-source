@@ -7,6 +7,7 @@ import enchantment_fusion.mechanics.signatures.HeavyCrushSkill;
 import enchantment_fusion.mechanics.signatures.GrapnelImpact;
 import enchantment_fusion.mechanics.signatures.GrapnelChanneling;
 import enchantment_fusion.mechanics.signatures.GrapnelLoyalty;
+import enchantment_fusion.mechanics.signatures.ThunderAnchorRecovery;
 import enchantment_fusion.mechanics.signatures.MeleeLightningSkills;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
@@ -43,18 +44,28 @@ public abstract class TridentHeavyCrushMixin {
 
     @WrapMethod(method = "playerTouch")
     private void ef$observeLoyaltyTouch(Player player, Operation<Void> original) {
-        GrapnelLoyalty.Touch touch = GrapnelLoyalty.beginTouch((ThrownTrident) (Object) this, player);
+        ThrownTrident trident = (ThrownTrident) (Object) this;
+        GrapnelLoyalty.Touch touch = GrapnelLoyalty.beginTouch(trident, player);
+        ThunderAnchorRecovery.Touch anchor = ThunderAnchorRecovery.beginTouch(trident, player);
         boolean completed = false;
         try { original.call(player); completed = true; }
-        finally { GrapnelLoyalty.endTouch(touch, completed); }
+        finally {
+            try { ThunderAnchorRecovery.endTouch(anchor, completed); }
+            finally { GrapnelLoyalty.endTouch(touch, completed); }
+        }
     }
 
     @WrapMethod(method = "tryPickup")
     private boolean ef$observeLoyaltyPickup(Player player, Operation<Boolean> original) {
-        GrapnelLoyalty.Pickup pickup = GrapnelLoyalty.beginPickup((ThrownTrident) (Object) this, player);
+        ThrownTrident trident = (ThrownTrident) (Object) this;
+        GrapnelLoyalty.Pickup pickup = GrapnelLoyalty.beginPickup(trident, player);
+        ThunderAnchorRecovery.Pickup anchor = ThunderAnchorRecovery.beginPickup(trident, player);
         boolean result = false, completed = false;
         try { result = original.call(player); completed = true; return result; }
-        finally { GrapnelLoyalty.endPickup(pickup, result, completed); }
+        finally {
+            try { ThunderAnchorRecovery.endPickup(anchor, result, completed); }
+            finally { GrapnelLoyalty.endPickup(pickup, result, completed); }
+        }
     }
 
     @WrapMethod(method = "onHitEntity")
@@ -62,11 +73,15 @@ public abstract class TridentHeavyCrushMixin {
         ThrownTrident projectile = (ThrownTrident) (Object) this;
         GrapnelImpact.Attack frame = GrapnelImpact.beginTrident(projectile, hit.getEntity());
         GrapnelChanneling.Action channel = GrapnelChanneling.beginEntity(projectile, hit.getEntity());
+        ThunderAnchorRecovery.Attack anchor = ThunderAnchorRecovery.beginEntity(projectile, hit);
         boolean completed = false;
         try { original.call(hit); completed = true; }
         finally {
-            try { GrapnelChanneling.endAction(channel, completed); }
-            finally { GrapnelImpact.endAttack(frame); }
+            try { ThunderAnchorRecovery.endEntity(anchor, completed); }
+            finally {
+                try { GrapnelChanneling.endAction(channel, completed); }
+                finally { GrapnelImpact.endAttack(frame); }
+            }
         }
     }
 
@@ -86,17 +101,21 @@ public abstract class TridentHeavyCrushMixin {
         MeleeLightningSkills.TridentHit lightning = MeleeLightningSkills.beginTrident(projectile, target, source);
         GrapnelImpact.ProjectileHit grapple = GrapnelImpact.beforeTrident(projectile, target, source);
         GrapnelChanneling.Damage channel = GrapnelChanneling.beforeDamage(projectile, target, source);
+        ThunderAnchorRecovery.Damage anchor = ThunderAnchorRecovery.beforeDamage(projectile, target, source);
         boolean succeeded = false;
         try {
             succeeded = original.call(target, source, damage);
             return succeeded;
         } finally {
-            try { GrapnelChanneling.afterDamage(channel, succeeded); }
+            try { ThunderAnchorRecovery.afterDamage(anchor, succeeded); }
             finally {
-                try { GrapnelImpact.afterTrident(grapple, succeeded); }
+                try { GrapnelChanneling.afterDamage(channel, succeeded); }
                 finally {
-                    try { MeleeLightningSkills.endTrident(lightning, succeeded); }
-                    finally { HeavyCrushSkill.endHit(hit, succeeded); }
+                    try { GrapnelImpact.afterTrident(grapple, succeeded); }
+                    finally {
+                        try { MeleeLightningSkills.endTrident(lightning, succeeded); }
+                        finally { HeavyCrushSkill.endHit(hit, succeeded); }
+                    }
                 }
             }
         }
