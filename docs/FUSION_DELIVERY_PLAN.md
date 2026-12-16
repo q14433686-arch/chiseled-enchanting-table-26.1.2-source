@@ -25,7 +25,7 @@
 - 13 的激流▷引雷[双锚雷轨候选](THUNDER_RAIL_IMPLEMENTATION.md)在 `13832a5` 通过目标编译、构建、无 JEI/REI 和 JUnit 248/248；引雷▷激流的[雷锚突进候选](THUNDER_ANCHOR_IMPLEMENTATION.md)在 `a82f4d1` 主构建通过但探针编译失败，接口修复和新探针随后在 `d5c6311` 通过目标编译／构建；后续归属和结算收紧截至 `dd5bee4` 通过目标编译／构建、无 JEI/REI 及 JUnit 252/252，集成游戏任务 SKIP。选中 `clear_sky_thunder` 的[真实闪电防火候选](NO_FIRE_LIGHTNING_SAFETY.md)在 `70a7f44` 通过同类编译及 JUnit 249/249；游戏均未运行。
 - 07 的抢夺▷火焰附加[战利火种候选](SPOILS_SPARK_IMPLEMENTATION.md)在 `96dcf64` 通过目标编译、构建、无 JEI/REI 编译及 JUnit 243/243；反向[焚印收割候选](EMBER_HARVEST_IMPLEMENTATION.md)在 `16e72f9` 通过同类检查及 JUnit 246/246。游戏均未运行。
 - 08 的截势追击与真实装备[缴械驱逐候选](DISARM_EXPULSION_IMPLEMENTATION.md)及归属保护截至 `d563447` 通过目标编译、构建、无 JEI/REI 编译及 JUnit 240/240；两方向独立探针尚未游戏运行。
-- 33.4/44.1 的三个精准主位反向候选实现和独立探针随 `142c3c2` 通过目标编译、构建、无 JEI/REI 编译及 JUnit 236/236，游戏任务 SKIP。攻击主位的[真实箭截弹候选及探针](MELEE_SILK_INTERCEPT_IMPLEMENTATION.md)截至 `19c343c` 通过目标编译、构建、无 JEI/REI 和 JUnit 257/257，游戏任务仍为 SKIP；其后 Soul Blade 仲裁尚未验证；第三方伤害回调和截获后歧义仍有风险，见[封伤边界](MELEE_SILK_SEAL_IMPLEMENTATION.md)。
+- 33.4/44.1 的三个精准主位反向候选实现和独立探针随 `142c3c2` 通过目标编译、构建、无 JEI/REI 编译及 JUnit 236/236，游戏任务 SKIP。攻击主位的[真实箭截弹候选及探针](MELEE_SILK_INTERCEPT_IMPLEMENTATION.md)截至 `19c343c` 通过目标编译、构建、无 JEI/REI 和 JUnit 257/257，游戏任务仍为 SKIP；`ba5e673` 仲裁通过目标编译与 JUnit 260/260，但无 JEI/REI 任务失败、日志不可读，其后射线修改仍未编译；第三方伤害回调和截获后歧义仍有风险，见[封伤边界](MELEE_SILK_SEAL_IMPLEMENTATION.md)。
 - 忠诚▷饵钓的同次忠诚值观察及候选探针随 `c9f4f22` 通过目标编译、构建与 JUnit 230/230；霜行▷饵钓主体及两方向的安全选敌修正在 `6bf0d8d` 通过目标编译、构建、无 JEI/REI 编译和 JUnit 232/232；候选探针均未游戏验证，详见[批量说明](FUSION_BATCH_IMPLEMENTATION.md)。
 - 激流▷饵钓的真实持用检查及候选探针在 `55f36b5` 通过目标编译、构建及 JUnit 199/199；游戏任务 skipped。
 - 45.3 的射击×水下呼吸六方向及六个候选探针，包括水中共享射线路径回归，在 `164bcb3` 通过目标编译／构建、无 JEI/REI 编译及 JUnit 205/205；游戏未运行。详见[批量说明](FUSION_BATCH_IMPLEMENTATION.md)。

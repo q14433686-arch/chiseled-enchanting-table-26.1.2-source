@@ -11,6 +11,7 @@ import enchantment_fusion.mechanics.signatures.PhantomVolley;
 import enchantment_fusion.mechanics.signatures.RangedPrimary;
 import enchantment_fusion.mechanics.signatures.RangedWearSkills;
 import enchantment_fusion.mechanics.signatures.SilkHeldArrowAccess;
+import enchantment_fusion.mechanics.signatures.ServerAirAttackMiss;
 import enchantment_fusion.mechanics.signatures.SoulBladeSkills;
 import enchantment_fusion.mechanics.FusionStationOperations;
 import enchantment_fusion.mechanics.ProjectilePathTracker;
@@ -81,10 +82,12 @@ final class MeleeSilkInterceptProbe {
             List.of(Items.DIAMOND_SWORD, Items.DIAMOND_AXE, Items.DIAMOND_SPEAR, Items.MACE),
             List.of(Items.TRIDENT, Items.DIAMOND_PICKAXE, Items.DIAMOND_HELMET, Items.BOW));
         List<AbstractArrow> created = new ArrayList<>(); List<java.util.UUID> syntheticPathOwners = new ArrayList<>();
-        boolean sneaking = player.isShiftKeyDown();
-        BlockPos wall = origin.offset(1, 1, 0); ServerLevel level = player.level(); BlockState oldWall = level.getBlockState(wall);
+        boolean sneaking = player.isShiftKeyDown(); float headYaw = player.getYHeadRot();
+        BlockPos wall = origin.offset(1, 1, 0), farWall = origin.offset(3, 1, 0); ServerLevel level = player.level();
+        BlockState oldWall = level.getBlockState(wall), oldFarWall = level.getBlockState(farWall);
         try (SharedMeleeFixture f = new SharedMeleeFixture(player, origin)) {
-            MeleeSilkIntercept.clearPlayer(player.getUUID()); player.setShiftKeyDown(false); player.setYRot(-90); player.setXRot(0);
+            MeleeSilkIntercept.clearPlayer(player.getUUID()); player.setShiftKeyDown(false);
+            player.setYRot(-90); player.setYHeadRot(-90); player.setXRot(0);
             ItemStack weapon = f.equip(Items.DIAMOND_SWORD, pair);
             LivingEntity shooter = f.spawn(false, 10, 2); // hostile even when the primary is Bane
             syntheticPathOwners.add(shooter.getUUID());
@@ -108,6 +111,17 @@ final class MeleeSilkInterceptProbe {
             require(!held(original), "A swing without a miss request cannot seize an arrow");
             charge(player, false); request(player); swing(player, InteractionHand.MAIN_HAND);
             require(!held(original), "An uncharged swing cannot catch");
+            LivingEntity occupiedRay = f.spawn(false, 2.6D, 0);
+            charge(player, true); request(player); swing(player, InteractionHand.MAIN_HAND);
+            require(!held(original) && !ServerAirAttackMiss.isMiss(player, weapon),
+                "A reported miss plus animation cannot seize an arrow through a server-pickable entity");
+            occupiedRay.discard();
+            // This block is behind the arrow: normal arrow line-of-sight alone is clear.
+            level.setBlockAndUpdate(farWall, Blocks.STONE.defaultBlockState());
+            charge(player, true); request(player); swing(player, InteractionHand.MAIN_HAND);
+            require(!held(original) && !ServerAirAttackMiss.isMiss(player, weapon),
+                "A reported miss cannot seize an otherwise visible arrow while the server crosshair hits a block");
+            level.setBlockAndUpdate(farWall, oldFarWall);
             charge(player, true); level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
             request(player); swing(player, InteractionHand.MAIN_HAND);
             require(!held(original), "A wall between the player and arrow must prevent capture");
@@ -303,20 +317,22 @@ final class MeleeSilkInterceptProbe {
             require(!held(spearArrow) && spearArrow.getOwner() == shooter && spearArrow.getDeltaMovement().x < 0,
                 "Unload cleanup must restore the original projectile flight");
         } finally {
-            MeleeSilkIntercept.clearPlayer(player.getUUID()); player.setShiftKeyDown(sneaking);
-            level.setBlockAndUpdate(wall, oldWall); for (AbstractArrow projectile : created) projectile.discard();
+            MeleeSilkIntercept.clearPlayer(player.getUUID()); player.setShiftKeyDown(sneaking); player.setYHeadRot(headYaw);
+            level.setBlockAndUpdate(wall, oldWall); level.setBlockAndUpdate(farWall, oldFarWall);
+            for (AbstractArrow projectile : created) projectile.discard();
             for (var owner : syntheticPathOwners) ProjectilePathTracker.onPlayerDisconnect(owner);
         }
     }
     /** Independent fixture: a previous interception failure must not hide this result. */
     static void exerciseCoexistence(ServerPlayer player, BlockPos origin) throws Exception {
-        List<AbstractArrow> created = new ArrayList<>(); boolean sneaking = player.isShiftKeyDown();
+        List<AbstractArrow> created = new ArrayList<>(); boolean sneaking = player.isShiftKeyDown(); float headYaw = player.getYHeadRot();
         try (SharedMeleeFixture f = new SharedMeleeFixture(player, origin)) {
             LivingEntity shooter = f.spawn(false, 10, 2);
             soulBladeCoexistence(f, shooter, created);
         } finally {
             MeleeSilkIntercept.clearPlayer(player.getUUID()); SoulBladeSkills.onDisconnect(player.getUUID());
-            player.setShiftKeyDown(sneaking); for (AbstractArrow projectile : created) projectile.discard();
+            player.setShiftKeyDown(sneaking); player.setYHeadRot(headYaw);
+            for (AbstractArrow projectile : created) projectile.discard();
         }
     }
     /** Deliberately constructed two-pair gear covers old/command items, not station compatibility. */
@@ -327,11 +343,17 @@ final class MeleeSilkInterceptProbe {
             FusedPair intercept = FusedPair.clean(MeleeAttackThemes.BANE, 4, MeleeSilkSealSkills.SILK, 1);
             ItemStack gear = f.equip(Items.DIAMOND_SWORD, soul);
             FusionStationOperations.applyFusedPairToGear(gear, intercept, f.level.registryAccess());
-            player.setYRot(-90); player.setXRot(0); player.setShiftKeyDown(false);
+            player.setYRot(-90); player.setYHeadRot(-90); player.setXRot(0); player.setShiftKeyDown(false);
             LivingEntity first = f.spawn(false, 2, 3); first.setHealth(1); charge(player, true); player.attack(first);
             require(!first.isAlive() && soulCharges() == 1, "A real undead kill earns the original Soul Blade charge");
             LivingEntity victim = f.spawn(false, 5, 0); float health = victim.getHealth();
-            Arrow incoming = arrow(player, shooter, created); charge(player, true); request(player); swing(player, InteractionHand.MAIN_HAND);
+            Arrow incoming = arrow(player, shooter, created);
+            LivingEntity occupiedRay = f.spawn(false, 2.6D, 0);
+            charge(player, true); request(player); swing(player, InteractionHand.MAIN_HAND);
+            require(!held(incoming) && soulCharges() == 1 && victim.getHealth() == health,
+                "A client-reported miss on a server-occupied ray neither catches nor spends the earned soul");
+            occupiedRay.discard();
+            charge(player, true); request(player); swing(player, InteractionHand.MAIN_HAND);
             require(held(incoming) && soulCharges() == 1 && victim.getHealth() == health,
                 "A correlated catch must not also consume or fire the Soul Blade");
             player.setShiftKeyDown(true); require(MeleeSilkIntercept.activate(player), "Cancel the exact caught arrow");

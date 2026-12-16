@@ -113,6 +113,9 @@ jobs:
 
   no-viewers:
     # 逃生通道验证：JEI/REI 全部关掉时，client source set 仍必须编译通过。
+    permissions:
+      contents: read
+      checks: write
     name: compile without JEI/REI (optional-dependency escape hatch)
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -135,7 +138,28 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: compile main + client with both viewers disabled
-        run: ./gradlew compileJava compileClientJava -Penable_jei=false -Penable_rei=false --console=plain --stacktrace --no-daemon
+        run: |
+          mkdir -p build-reports
+          status=0
+          ./gradlew compileJava compileClientJava -Penable_jei=false -Penable_rei=false --console=plain --stacktrace --no-daemon \
+            > build-reports/no-viewers.log 2>&1 || status=$?
+          cat build-reports/no-viewers.log
+          exit "$status"
+
+      - name: preserve no-viewers diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: no-viewers-diagnostics-${{ github.sha }}
+          path: build-reports/no-viewers.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: publish API-readable no-viewers diagnostics
+        if: always() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/post_ci_diagnostics.py --publish --name no-viewers-diagnostics --conclusion '${{ job.status }}' build-reports/no-viewers.log
 
   server-smoke:
     # Arena work-in-progress pushes can request compile-only checks while the

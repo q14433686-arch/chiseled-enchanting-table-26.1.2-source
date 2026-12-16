@@ -398,7 +398,7 @@ public final class MatrixRuntimeHooks {
         });
 
         // Vanilla-style lethal-damage interception: never consume a real totem, and run
-        // before death processing so secondary Vanishing Curse sees only genuine deaths.
+        // before vanilla death processing. This does not implement a fused secondary curse.
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, damageAmount) -> {
             if (entity instanceof ServerPlayer player && entity.level() instanceof ServerLevel level) {
                 return LoyaltyGuard.allowDeath(level, player, source);

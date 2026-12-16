@@ -53,6 +53,30 @@ class SilkInterceptScopeTest(unittest.TestCase):
         self.assertIn('@Invoker("ensureHasSentCarriedItem")',
                       source("src/client/java/enchantment_fusion/mixin/ClientGameModeAccessor.java"))
 
+    def test_server_miss_and_reentrancy_fences_precede_resource_commit(self):
+        ray = source("src/main/java/enchantment_fusion/mechanics/signatures/ServerAirAttackMiss.java")
+        for fragment in ("player.getEyePosition()", "player.getViewVector(1.0F)", "player.getHeadLookAngle()",
+                         "player.level().hasChunksAt(", "ClipContext.Block.OUTLINE", "EntitySelector.CAN_BE_PICKED",
+                         "ProjectileUtil.getEntityHitResult", "custom.effectiveMaxRange(player)",
+                         "clearCustomRay(player, from, view", "clearCustomRay(player, from, head",
+                         "MAX_REACH = 64.0D", "Double.isFinite"):
+            self.assertIn(fragment, ray)
+        skill = source("src/main/java/enchantment_fusion/mechanics/signatures/MeleeSilkIntercept.java")
+        normal = skill[skill.index("public static void onSwing"):skill.index("public static SpearSwing beginSpear")]
+        start = skill[skill.index("public static SpearSwing beginSpear"):skill.index("public static void invalidatePendingAttack")]
+        end = skill[skill.index("public static void endSpear"):skill.index("private static boolean catchArrow")]
+        catch = skill[skill.index("private static boolean catchArrow"):skill.index("private static boolean sameContents")]
+        for section in (normal, start, end, catch):
+            self.assertIn("ServerAirAttackMiss.isMiss", section)
+        self.assertIn("finally { NORMAL.remove(); }", normal)
+        self.assertIn("finally { restoreSpearScope(swing); }", end)
+        self.assertLess(catch.index("actionStillValid(owner, request)"), catch.index("HOLDS.put("))
+        self.assertLess(catch.rindex("actionStillValid(owner, request)"), catch.index("HOLDS.put("))
+        probe = source("src/clientSmoke/java/enchantment_fusion/smoke/MeleeSilkInterceptProbe.java")
+        self.assertIn("server-pickable entity", probe)
+        self.assertIn("server crosshair hits a block", probe)
+        self.assertIn("neither catches nor spends the earned soul", probe)
+
     def test_identity_persistence_and_guard_are_scoped_to_real_arrows(self):
         skill = source("src/main/java/enchantment_fusion/mechanics/signatures/MeleeSilkIntercept.java")
         for fragment in ("new IdentityHashMap<>()", "arrow.getClass() == Arrow.class", "arrow.getClass() == SpectralArrow.class",
