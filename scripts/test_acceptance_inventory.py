@@ -158,9 +158,9 @@ class AcceptanceInventoryTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_report(report + report)
 
-    def test_thunder_rail_fixture_does_not_claim_unimplemented_reverse(self):
+    def test_thunder_directions_have_distinct_candidate_fixtures(self):
         self.assertEqual(("13-riptide-channeling", True), DIRECTION_FIXTURES[("riptide", "channeling")])
-        self.assertNotIn(("channeling", "riptide"), DIRECTION_FIXTURES)
+        self.assertEqual(("13-channeling-riptide", True), DIRECTION_FIXTURES[("channeling", "riptide")])
 
     def test_ember_harvest_and_spoils_spark_have_separate_fixtures(self):
         self.assertEqual(("07-fire-looting", True), DIRECTION_FIXTURES[("fire_aspect", "looting")])

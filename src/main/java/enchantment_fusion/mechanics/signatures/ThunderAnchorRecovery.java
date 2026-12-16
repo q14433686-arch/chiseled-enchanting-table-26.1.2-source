@@ -5,6 +5,7 @@ import enchantment_fusion.model.FusedPair;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -158,6 +159,8 @@ public final class ThunderAnchorRecovery {
                 || !GrapnelPositionTargets.allowedOrigin(attack.owner, attack.position, false)
                 || (!HITS.containsKey(attack.trident) && HITS.size() >= LIMIT)) return;
             HITS.put(attack.trident, new Hit(attack.flight, attack.position, attack.tick + ANCHOR_TICKS));
+            attack.level.sendParticles(ParticleTypes.ELECTRIC_SPARK, attack.position.x, attack.position.y, attack.position.z,
+                8, 0.15D, 0.15D, 0.15D, 0.01D);
         } finally {
             if (ATTACK.get() != attack) ATTACK.remove();
             else if (attack.previous == null) ATTACK.remove(); else ATTACK.set(attack.previous);
@@ -213,7 +216,11 @@ public final class ThunderAnchorRecovery {
         });
         HITS.entrySet().removeIf(entry -> {
             Hit hit = entry.getValue(); ServerPlayer owner = server.getPlayerList().getPlayer(hit.flight().owner());
-            return owner == null || !validHit(owner, entry.getKey(), hit);
+            if (owner == null || !validHit(owner, entry.getKey(), hit)) return true;
+            if (owner.level().getGameTime() % 10 == 0)
+                owner.level().sendParticles(ParticleTypes.ELECTRIC_SPARK, hit.position().x, hit.position().y, hit.position().z,
+                    2, 0.08D, 0.08D, 0.08D, 0.005D);
+            return false;
         });
     }
     public static void clearPlayer(UUID owner) {

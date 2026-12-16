@@ -104,7 +104,7 @@ public final class GrapnelRiptide {
         return best;
     }
     /** Primary Riptide always behaves normally; the secondary is exposed only while crouching. */
-    private static @Nullable FusedPair selectedRelease(@Nullable ItemStack stack, LivingEntity user) {
+    private static @Nullable FusedPair selectedRelease(@Nullable ItemStack stack, @Nullable LivingEntity user) {
         FusedPair grapnel = selected(stack), rail = ThunderRailSkills.selected(stack);
         FusedPair primary = grapnel == null ? rail : rail == null || grapnel.primaryLevel() >= rail.primaryLevel() ? grapnel : rail;
         if (primary != null) return primary;
@@ -142,8 +142,13 @@ public final class GrapnelRiptide {
         enchantment.value().modifyTridentSpinAttackStrength(user.getRandom(), level, value);
         return value.floatValue();
     }
+    /** Compatibility overload for callers with only a primary-Riptide stack, before secondary selection existed. */
+    public static Optional<Holder<SoundEvent>> projectSound(ItemStack stack, Level world,
+        DataComponentType<List<Holder<SoundEvent>>> component, Optional<Holder<SoundEvent>> nativeSound) {
+        return projectSound(stack, world, null, component, nativeSound);
+    }
     /** Sound is a separate data-pack effect; merge with other native sound sources by highest rank. */
-    public static Optional<Holder<SoundEvent>> projectSound(ItemStack stack, Level world, LivingEntity user,
+    public static Optional<Holder<SoundEvent>> projectSound(ItemStack stack, Level world, @Nullable LivingEntity user,
         DataComponentType<List<Holder<SoundEvent>>> component, Optional<Holder<SoundEvent>> nativeSound) {
         FusedPair pair = selectedRelease(stack, user); if (pair == null) return nativeSound;
         Holder<Enchantment> enchantment = FusionStationOperations.lookupEnchantment(world.registryAccess(), RIPTIDE).orElse(null);
