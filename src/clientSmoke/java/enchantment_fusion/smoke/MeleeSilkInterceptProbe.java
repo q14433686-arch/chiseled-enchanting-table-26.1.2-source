@@ -11,6 +11,9 @@ import enchantment_fusion.mechanics.signatures.PhantomVolley;
 import enchantment_fusion.mechanics.signatures.RangedPrimary;
 import enchantment_fusion.mechanics.signatures.RangedWearSkills;
 import enchantment_fusion.mechanics.signatures.SilkHeldArrowAccess;
+import enchantment_fusion.mechanics.signatures.SoulBladeSkills;
+import enchantment_fusion.mechanics.FusionStationOperations;
+import enchantment_fusion.mechanics.ProjectilePathTracker;
 import enchantment_fusion.mixin.AbstractArrowAccessor;
 import enchantment_fusion.mixin.LivingEntityAttackChargeAccessor;
 import enchantment_fusion.model.FusedEnchantmentList;
@@ -77,12 +80,14 @@ final class MeleeSilkInterceptProbe {
         SharedMeleeFixture.checkStation(player.level(), pair,
             List.of(Items.DIAMOND_SWORD, Items.DIAMOND_AXE, Items.DIAMOND_SPEAR, Items.MACE),
             List.of(Items.TRIDENT, Items.DIAMOND_PICKAXE, Items.DIAMOND_HELMET, Items.BOW));
-        List<AbstractArrow> created = new ArrayList<>(); boolean sneaking = player.isShiftKeyDown();
+        List<AbstractArrow> created = new ArrayList<>(); List<java.util.UUID> syntheticPathOwners = new ArrayList<>();
+        boolean sneaking = player.isShiftKeyDown();
         BlockPos wall = origin.offset(1, 1, 0); ServerLevel level = player.level(); BlockState oldWall = level.getBlockState(wall);
         try (SharedMeleeFixture f = new SharedMeleeFixture(player, origin)) {
             MeleeSilkIntercept.clearPlayer(player.getUUID()); player.setShiftKeyDown(false); player.setYRot(-90); player.setXRot(0);
             ItemStack weapon = f.equip(Items.DIAMOND_SWORD, pair);
             LivingEntity shooter = f.spawn(false, 10, 2); // hostile even when the primary is Bane
+            syntheticPathOwners.add(shooter.getUUID());
             LivingEntity target = f.spawn(MeleeAttackThemes.BANE.equals(attack), 5, 0);
             if (MeleeAttackThemes.BANE.equals(attack)) target.setPos(target.position().add(0, 0.9D, 0));
             Villager villager = f.spawn(new Villager(EntityType.VILLAGER, level), 5, 3);
@@ -226,6 +231,12 @@ final class MeleeSilkInterceptProbe {
             Arrow reflected = arrow(player, shooter, created); reflected.pickup = AbstractArrow.Pickup.CREATIVE_ONLY;
             ItemStack reflectedPickup = reflected.getPickupItemStackOrigin(), savedPickup = reflectedPickup.copy();
             ItemStack reflectedWeapon = reflected.getWeaponItem(); int ammoBefore = count(player, Items.TIPPED_ARROW);
+            // Prepare an old flight history independently of the game tick. Its original owner
+            // must remain unchanged; the guard must not erase legitimate pre-catch history.
+            var oldPath = ProjectilePathTracker.recordStep(reflected.getUUID(), shooter.getUUID(), level.dimension(),
+                ProjectilePathTracker.PathSourceKind.ARROW, reflectedWeapon, reflected.position(), reflected.getDeltaMovement(),
+                level.getGameTime(), false);
+            var oldSamples = oldPath.snapshotSamples();
             charge(player, true); request(player); swing(player, InteractionHand.MAIN_HAND); require(held(reflected), "Second arrow must be held");
             require(MeleeSilkIntercept.activate(player) && !held(reflected) && level.getEntity(reflected.getUUID()) == reflected
                 && reflected.getOwner() == player && reflected.getDeltaMovement().x > 1.49D,
@@ -243,6 +254,10 @@ final class MeleeSilkInterceptProbe {
             for (int i = 0; i < 8 && reflected.isAlive() && target.getHealth() == health; i++) reflected.tick();
             require(target.getHealth() < health && villager.getHealth() == safeHealth,
                 "The original arrow must pass a protected villager without harm and actually damage the eligible target");
+            var retainedPath = ProjectilePathTracker.getPath(reflected.getUUID()).orElseThrow();
+            require(retainedPath == oldPath && retainedPath.ownerId().equals(shooter.getUUID())
+                && retainedPath.snapshotSamples().equals(oldSamples) && ItemStack.matches(retainedPath.weaponSnapshot(), reflectedWeapon),
+                "Reflection preserves the prepared original-owner history without appending a new owner's impact");
             reflected.discard();
 
             SpectralArrow spectral = new SpectralArrow(level, shooter, new ItemStack(Items.SPECTRAL_ARROW), null);
@@ -290,7 +305,84 @@ final class MeleeSilkInterceptProbe {
         } finally {
             MeleeSilkIntercept.clearPlayer(player.getUUID()); player.setShiftKeyDown(sneaking);
             level.setBlockAndUpdate(wall, oldWall); for (AbstractArrow projectile : created) projectile.discard();
+            for (var owner : syntheticPathOwners) ProjectilePathTracker.onPlayerDisconnect(owner);
         }
+    }
+    /** Independent fixture: a previous interception failure must not hide this result. */
+    static void exerciseCoexistence(ServerPlayer player, BlockPos origin) throws Exception {
+        List<AbstractArrow> created = new ArrayList<>(); boolean sneaking = player.isShiftKeyDown();
+        try (SharedMeleeFixture f = new SharedMeleeFixture(player, origin)) {
+            LivingEntity shooter = f.spawn(false, 10, 2);
+            soulBladeCoexistence(f, shooter, created);
+        } finally {
+            MeleeSilkIntercept.clearPlayer(player.getUUID()); SoulBladeSkills.onDisconnect(player.getUUID());
+            player.setShiftKeyDown(sneaking); for (AbstractArrow projectile : created) projectile.discard();
+        }
+    }
+    /** Deliberately constructed two-pair gear covers old/command items, not station compatibility. */
+    private static void soulBladeCoexistence(SharedMeleeFixture f, LivingEntity shooter, List<AbstractArrow> created) throws Exception {
+        ServerPlayer player = f.player; MeleeSilkIntercept.clearPlayer(player.getUUID()); SoulBladeSkills.onDisconnect(player.getUUID());
+        try {
+            FusedPair soul = FusedPair.clean(MeleeAttackThemes.SMITE, 4, MeleeAttackThemes.SHARP, 4);
+            FusedPair intercept = FusedPair.clean(MeleeAttackThemes.BANE, 4, MeleeSilkSealSkills.SILK, 1);
+            ItemStack gear = f.equip(Items.DIAMOND_SWORD, soul);
+            FusionStationOperations.applyFusedPairToGear(gear, intercept, f.level.registryAccess());
+            player.setYRot(-90); player.setXRot(0); player.setShiftKeyDown(false);
+            LivingEntity first = f.spawn(false, 2, 3); first.setHealth(1); charge(player, true); player.attack(first);
+            require(!first.isAlive() && soulCharges() == 1, "A real undead kill earns the original Soul Blade charge");
+            LivingEntity victim = f.spawn(false, 5, 0); float health = victim.getHealth();
+            Arrow incoming = arrow(player, shooter, created); charge(player, true); request(player); swing(player, InteractionHand.MAIN_HAND);
+            require(held(incoming) && soulCharges() == 1 && victim.getHealth() == health,
+                "A correlated catch must not also consume or fire the Soul Blade");
+            player.setShiftKeyDown(true); require(MeleeSilkIntercept.activate(player), "Cancel the exact caught arrow");
+            player.setShiftKeyDown(false); incoming.discard();
+            charge(player, true); request(player); swing(player, InteractionHand.MAIN_HAND);
+            require(soulCharges() == 0 && victim.getHealth() < health,
+                "A correlated miss without an arrow falls back to the previously earned Soul Blade once");
+
+            LivingEntity second = f.spawn(false, 2, 3); second.setHealth(1); charge(player, true); player.attack(second);
+            require(!second.isAlive() && soulCharges() == 1, "A second real undead kill earns a fresh charge");
+            charge(player, true); request(player);
+            require(!MeleeSilkIntercept.requestAirAttack(player), "Overlapping requests are ambiguous");
+            swing(player, InteractionHand.MAIN_HAND);
+            require(soulCharges() == 1, "An ambiguous duplicate report must not spend the charge");
+            charge(player, true); request(player); player.resetAttackStrengthTicker(); charge(player, true); swing(player, InteractionHand.MAIN_HAND);
+            require(soulCharges() == 1, "An intervening full server charge reset cancels a stale miss");
+            charge(player, true); request(player); player.resetOnlyAttackStrengthTicker(); charge(player, true); swing(player, InteractionHand.MAIN_HAND);
+            require(soulCharges() == 1, "An intervening attack-only server reset also cancels a stale miss");
+            charge(player, true); request(player); gear.set(DataComponents.CUSTOM_NAME, Component.literal("changed during request"));
+            swing(player, InteractionHand.MAIN_HAND); gear.remove(DataComponents.CUSTOM_NAME);
+            require(soulCharges() == 1, "An in-place component change invalidates the exact item snapshot");
+            health = victim.getHealth(); victim.invulnerableTime = 0;
+            charge(player, true); request(player); swing(player, InteractionHand.MAIN_HAND);
+            require(soulCharges() == 0 && victim.getHealth() < health, "A fresh valid miss may still release the same earned charge");
+
+            ItemStack spear = f.equip(Items.DIAMOND_SPEAR, soul);
+            FusionStationOperations.applyFusedPairToGear(spear, intercept, f.level.registryAccess());
+            LivingEntity third = f.spawn(false, 2, 3); third.setHealth(1); charge(player, true); player.attack(third);
+            require(!third.isAlive() && soulCharges() == 1, "A fresh charge belongs to the exact spear instance");
+            var behavior = spear.get(DataComponents.PIERCING_WEAPON); require(behavior != null, "The spear has its real attack component");
+            Villager blocker = f.spawn(new Villager(EntityType.VILLAGER, f.level), 3, 0);
+            charge(player, true); request(player); behavior.attack(player, EquipmentSlot.MAINHAND);
+            require(soulCharges() == 1, "A server spear collision cannot consume the unrelated air-attack charge");
+            blocker.setPos(player.getX() + 5, player.getY(), player.getZ() + 3);
+            victim.setPos(player.getX() + 7.5D, player.getY(), player.getZ());
+            health = victim.getHealth(); victim.invulnerableTime = 0; player.setXRot(0);
+            charge(player, true); request(player); behavior.attack(player, EquipmentSlot.MAINHAND);
+            require(soulCharges() == 0 && victim.getHealth() < health,
+                "An unambiguous native spear miss can fall back after exactly its own charge reset");
+
+            f.equip(Items.DIAMOND_SWORD, soul);
+            LivingEntity fourth = f.spawn(false, 2, 3); fourth.setHealth(1); charge(player, true); player.attack(fourth);
+            require(!fourth.isAlive() && soulCharges() == 1, "Soul Blade also works on an item without the interception pair");
+            health = victim.getHealth(); victim.invulnerableTime = 0;
+            charge(player, true); request(player); swing(player, InteractionHand.MAIN_HAND);
+            require(soulCharges() == 0 && victim.getHealth() < health, "A standalone Soul Blade miss uses the same correlated path");
+        } finally { SoulBladeSkills.onDisconnect(player.getUUID()); }
+    }
+    private static int soulCharges() throws Exception {
+        var field = SoulBladeSkills.class.getDeclaredField("CHARGES"); field.setAccessible(true);
+        return ((java.util.Collection<?>) field.get(null)).size();
     }
     private static int count(ServerPlayer player, net.minecraft.world.item.Item item) {
         int count = 0;

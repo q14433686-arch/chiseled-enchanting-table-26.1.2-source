@@ -45,21 +45,30 @@ public final class ClientSoulBladeHookCheck {
             .getResourceAsStream("net/minecraft/world/item/component/PiercingWeapon.class")) {
             if (input == null) throw new AssertionError("Native spear component class not found on check classpath");
             ClassNode node = new ClassNode(); new ClassReader(input).accept(node, ClassReader.SKIP_FRAMES);
-            int calls = 0;
+            int calls = 0, chargeResets = 0;
             for (var method : node.methods) if (method.name.equals("attack")) {
                 for (var instruction : method.instructions) if (instruction instanceof MethodInsnNode call
-                    && call.owner.equals("net/minecraft/world/entity/LivingEntity") && call.name.equals("stabAttack")
-                    && call.desc.equals(stab)) calls++;
+                    && call.owner.equals("net/minecraft/world/entity/LivingEntity")) {
+                    if (call.name.equals("stabAttack") && call.desc.equals(stab)) calls++;
+                    if (call.name.equals("onAttack") && call.desc.equals("()V")) chargeResets++;
+                }
             }
-            if (calls != 1) throw new AssertionError("Expected one spear stab call, found " + calls);
+            if (calls != 1 || chargeResets != 1) throw new AssertionError("Expected one spear stab and native onAttack call: " + calls + "/" + chargeResets);
         }
         try (InputStream input = ClientSoulBladeHookCheck.class.getClassLoader()
             .getResourceAsStream("net/minecraft/world/entity/player/Player.class")) {
             if (input == null) throw new AssertionError("Player class not found on check classpath");
             ClassNode node = new ClassNode(); new ClassReader(input).accept(node, ClassReader.SKIP_FRAMES);
             long methods = node.methods.stream().filter(method -> method.name.equals("stabAttack") && method.desc.equals(stab)).count();
-            if (methods != 1) throw new AssertionError("Expected one player stab override, found " + methods);
-            System.out.println("Spear attack and player stab hook: one matching invocation/override each");
+            long resets = node.methods.stream().filter(method -> method.name.equals("resetAttackStrengthTicker") && method.desc.equals("()V")).count();
+            long attackOnlyResets = node.methods.stream().filter(method -> method.name.equals("resetOnlyAttackStrengthTicker") && method.desc.equals("()V")).count();
+            long onAttackCalls = node.methods.stream().filter(method -> method.name.equals("onAttack") && method.desc.equals("()V"))
+                .flatMap(method -> java.util.stream.StreamSupport.stream(method.instructions.spliterator(), false))
+                .filter(instruction -> instruction instanceof MethodInsnNode call && call.name.equals("resetOnlyAttackStrengthTicker")
+                    && call.owner.equals("net/minecraft/world/entity/player/Player") && call.desc.equals("()V")).count();
+            if (methods != 1 || resets != 1 || attackOnlyResets != 1 || onAttackCalls != 1)
+                throw new AssertionError("Expected player stab and charge-reset targets: " + methods + "/" + resets + "/" + attackOnlyResets + "/" + onAttackCalls);
+            System.out.println("Spear attack, player stab and both charge-reset targets found");
         }
     }
 }

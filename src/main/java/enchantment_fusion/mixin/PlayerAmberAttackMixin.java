@@ -45,9 +45,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Captures exact player damage calls for both ordered Fire Aspect/Silk Touch skills. */
 @Mixin(Player.class)
 public abstract class PlayerAmberAttackMixin {
+    @Inject(method = "resetAttackStrengthTicker", at = @At("HEAD"))
+    private void ef$observeFullChargeReset(CallbackInfo ci) {
+        MeleeSilkIntercept.attackChargeReset((Player) (Object) this, false);
+    }
+
+    @Inject(method = "resetOnlyAttackStrengthTicker", at = @At("HEAD"))
+    private void ef$observeAttackChargeReset(CallbackInfo ci) {
+        MeleeSilkIntercept.attackChargeReset((Player) (Object) this, true);
+    }
+
     @WrapMethod(method = "attack")
     private void ef$glazeSwing(Entity target, Operation<Void> original) {
         Player player = (Player) (Object) this;
+        MeleeSilkIntercept.spearCollision(player, EquipmentSlot.MAINHAND);
+        MeleeSilkIntercept.invalidatePendingAttack(player);
         MeleeImpulseSkills.Attack impulse = MeleeImpulseSkills.beginAttack(player, player.getWeaponItem(), target, EquipmentSlot.MAINHAND);
         boolean impulseCompleted = false;
         try {
@@ -95,6 +107,7 @@ public abstract class PlayerAmberAttackMixin {
                                           boolean dealsKnockback, boolean dismounts, Operation<Boolean> original) {
         Player player = (Player) (Object) this;
         MeleeSilkIntercept.spearCollision(player, slot);
+        MeleeSilkIntercept.invalidatePendingAttack(player);
         ItemStack weapon = player.getItemBySlot(slot);
         MeleeImpulseSkills.Attack impulse = MeleeImpulseSkills.beginAttack(player, weapon, target, slot);
         boolean impulseCompleted = false;

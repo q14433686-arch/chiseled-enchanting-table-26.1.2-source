@@ -49,16 +49,20 @@ public final class MeleeSilkIntercept {
     private static final Map<UUID, Request> REQUESTS = new HashMap<>();
     private static final ThreadLocal<SpearSwing> SPEAR = new ThreadLocal<>();
 
-    private record Request(ServerPlayer owner, ServerLevel level, ItemStack weapon, FusedPair pair,
-                           long tick, boolean spear) {}
+    private record Request(ServerPlayer owner, ServerLevel level, ItemStack weapon, ItemStack weaponValue,
+                           @Nullable FusedPair pair, long tick, boolean spear, @Nullable SoulBladeSkills.AirAttack blade) {}
     public static final class SpearSwing {
         private final @Nullable SpearSwing previous;
         private final LivingEntity attacker;
         private final EquipmentSlot slot;
         private final @Nullable Request request;
+        private final @Nullable Vec3 eye, look;
+        private final SpearResetEvidence reset = new SpearResetEvidence();
         private boolean collision, ambiguous;
-        private SpearSwing(@Nullable SpearSwing previous, LivingEntity attacker, EquipmentSlot slot, @Nullable Request request) {
+        private SpearSwing(@Nullable SpearSwing previous, LivingEntity attacker, EquipmentSlot slot,
+                           @Nullable Request request, @Nullable Vec3 eye, @Nullable Vec3 look) {
             this.previous = previous; this.attacker = attacker; this.slot = slot; this.request = request;
+            this.eye = eye; this.look = look;
         }
     }
     private static final class Held {
@@ -98,9 +102,11 @@ public final class MeleeSilkIntercept {
         }
         return found;
     }
+    private static boolean canObserveMiss(ServerPlayer owner) {
+        return owner.isAlive() && !owner.isSpectator() && owner.containerMenu == owner.inventoryMenu && !owner.isUsingItem();
+    }
     private static boolean ready(ServerPlayer owner) {
-        return owner.isAlive() && !owner.isSpectator() && !owner.isCreative() && !owner.hasInfiniteMaterials()
-            && owner.containerMenu == owner.inventoryMenu && !owner.isUsingItem();
+        return canObserveMiss(owner) && !owner.isCreative() && !owner.hasInfiniteMaterials();
     }
     private static boolean close(Vec3 first, Vec3 second) { return first.distanceToSqr(second) <= 1.0E-8D; }
     private static boolean stationary(AbstractArrow arrow) { return arrow.getDeltaMovement().lengthSqr() <= 1.0E-10D; }
@@ -133,30 +139,39 @@ public final class MeleeSilkIntercept {
         return !owner.cannotAttackWithItem(weapon, 5)
             && owner.getAttackStrengthScale(0.5F) >= FusionMatrixRegistry.serverSnapshot().economy().meleeFullCharge();
     }
+    private static boolean sameRequestContext(ServerPlayer owner, Request request) {
+        return request.owner() == owner && owner.level() == request.level() && canObserveMiss(owner)
+            && owner.getMainHandItem() == request.weapon() && ItemStack.matches(request.weapon(), request.weaponValue())
+            && request.weapon().isItemEnabled(owner.level().enabledFeatures())
+            && (request.pair() == null || (ready(owner) && request.pair().equals(selected(request.weapon()))));
+    }
     private static boolean validRequest(ServerPlayer owner, Request request) {
         long now = request.level().getGameTime();
-        return request.owner() == owner && owner.level() == request.level() && ready(owner)
-            && now >= request.tick() && now - request.tick() <= REQUEST_TICKS
-            && owner.getMainHandItem() == request.weapon() && request.pair().equals(selected(request.weapon()))
-            && request.weapon().isItemEnabled(owner.level().enabledFeatures());
+        return now >= request.tick() && now - request.tick() <= REQUEST_TICKS && sameRequestContext(owner, request);
     }
-    /** A client miss is only a short-lived request, not authority to intercept by itself. */
+    /** A client miss is only a short-lived request, not authority to spend either ability. */
     public static boolean requestAirAttack(ServerPlayer owner) {
-        ItemStack weapon = owner.getMainHandItem(); FusedPair pair = selected(weapon);
-        if (pair == null) return false;
-        REQUESTS.remove(owner.getUUID());
-        // Do not swallow an unrelated Soul Blade request if this ability cannot reserve the swing.
-        if (!ready(owner) || !weapon.isItemEnabled(owner.level().enabledFeatures()) || REQUESTS.size() >= LIMIT) return false;
-        REQUESTS.put(owner.getUUID(), new Request(owner, owner.level(), weapon, pair,
-            owner.level().getGameTime(), weapon.has(DataComponents.PIERCING_WEAPON)));
+        Request previous = REQUESTS.remove(owner.getUUID());
+        if (previous != null && validRequest(owner, previous)) return false; // overlapping reports are ambiguous
+        ItemStack weapon = owner.getMainHandItem();
+        if (!canObserveMiss(owner) || weapon.isEmpty() || !weapon.isItemEnabled(owner.level().enabledFeatures())
+            || REQUESTS.size() >= LIMIT) return false;
+        FusedPair pair = ready(owner) ? selected(weapon) : null;
+        SoulBladeSkills.AirAttack blade = SoulBladeSkills.reserveAirAttack(owner);
+        if (pair == null && blade == null) return false;
+        REQUESTS.put(owner.getUUID(), new Request(owner, owner.level(), weapon, weapon.copy(), pair,
+            owner.level().getGameTime(), weapon.has(DataComponents.PIERCING_WEAPON), blade));
         return true;
     }
     /** Normal miss branch sends this request immediately before vanilla's main-hand swing packet. */
     public static void onSwing(ServerPlayer owner, InteractionHand hand) {
         if (hand != InteractionHand.MAIN_HAND) return;
         Request request = REQUESTS.remove(owner.getUUID());
-        if (request == null || request.spear() || !validRequest(owner, request)) return;
-        if (!fullSwing(owner, request.weapon()) || !catchArrow(owner, request)) SoulBladeSkills.onAirAttack(owner);
+        if (request == null || request.spear() || !validRequest(owner, request) || !fullSwing(owner, request.weapon())) return;
+        Vec3 eye = owner.getEyePosition(), look = owner.getLookAngle();
+        if (request.pair() != null && catchArrow(owner, request)) return;
+        if (validRequest(owner, request) && close(eye, owner.getEyePosition()) && close(look, owner.getLookAngle()))
+            SoulBladeSkills.resolveAirAttack(request.blade(), true, look);
     }
     /** Spear stabs reset charge during PiercingWeapon.attack, so validate it before the real attack. */
     public static SpearSwing beginSpear(LivingEntity attacker, EquipmentSlot slot, Object behavior) {
@@ -169,7 +184,32 @@ public final class MeleeSilkIntercept {
                 && pending.weapon().get(DataComponents.PIERCING_WEAPON) == behavior && fullSwing(owner, pending.weapon())) request = pending;
         }
         // Mask an outer attack even for ineligible nested spear calls.
-        SpearSwing swing = new SpearSwing(previous, attacker, slot, request); SPEAR.set(swing); return swing;
+        Vec3 eye = request == null ? null : attacker.getEyePosition();
+        Vec3 look = request == null ? null : attacker.getLookAngle();
+        SpearSwing swing = new SpearSwing(previous, attacker, slot, request, eye, look); SPEAR.set(swing); return swing;
+    }
+    /** A later real attack or charge reset invalidates an uncorrelated miss request. */
+    public static void invalidatePendingAttack(Player attacker) {
+        if (attacker instanceof ServerPlayer owner) REQUESTS.remove(owner.getUUID());
+    }
+    /** The native spear has exactly one scoped onAttack/resetOnlyAttackStrengthTicker call. */
+    public static @Nullable SpearSwing beginSpearReset(LivingEntity attacker) {
+        SpearSwing swing = SPEAR.get();
+        if (swing == null) return null;
+        if (swing.attacker != attacker) swing.ambiguous = true;
+        else swing.reset.begin();
+        return swing;
+    }
+    public static void endSpearReset(@Nullable SpearSwing swing, LivingEntity attacker, boolean completed) {
+        if (swing == null) return;
+        if (SPEAR.get() != swing || swing.attacker != attacker) { swing.ambiguous = true; return; }
+        swing.reset.end(completed);
+    }
+    /** Any other charge reset during a spear action makes its miss observation ambiguous. */
+    public static void attackChargeReset(Player player, boolean attackOnly) {
+        invalidatePendingAttack(player);
+        SpearSwing swing = SPEAR.get();
+        if (swing != null && swing.attacker == player) swing.reset.observe(attackOnly);
     }
     /** A client-side MISS is not enough: the server spear ray may still have struck an entity. */
     public static void spearCollision(Player attacker, EquipmentSlot slot) {
@@ -184,12 +224,18 @@ public final class MeleeSilkIntercept {
             SPEAR.remove(); if (swing.previous != null) swing.previous.ambiguous = true; return;
         }
         if (swing.previous == null) SPEAR.remove(); else SPEAR.set(swing.previous);
-        if (!completed || swing.collision || swing.ambiguous || swing.request == null) return;
+        if (!completed || swing.collision || swing.ambiguous || swing.request == null
+            || !swing.reset.isUnambiguous() || swing.eye == null || swing.look == null) return;
         Request request = swing.request; ServerPlayer owner = request.owner();
-        if (validRequest(owner, request)) catchArrow(owner, request);
+        if (!validRequest(owner, request) || !close(swing.eye, owner.getEyePosition()) || !close(swing.look, owner.getLookAngle())) return;
+        if (request.pair() != null && catchArrow(owner, request)) return;
+        if (validRequest(owner, request) && close(swing.eye, owner.getEyePosition()) && close(swing.look, owner.getLookAngle())) {
+            // Only the observed native reset may replace the ordinary post-action charge check.
+            SoulBladeSkills.resolveAirAttack(request.blade(), false, swing.look);
+        }
     }
     private static boolean catchArrow(ServerPlayer owner, Request request) {
-        if (!validRequest(owner, request) || HOLDS.containsKey(owner.getUUID()) || HOLDS.size() >= LIMIT) return false;
+        if (request.pair() == null || !validRequest(owner, request) || HOLDS.containsKey(owner.getUUID()) || HOLDS.size() >= LIMIT) return false;
         ItemStack weapon = request.weapon(); FusedPair pair = request.pair();
         Vec3 eye = owner.getEyePosition(), look = owner.getLookAngle();
         AbstractArrow arrow = owner.level().getEntitiesOfClass(AbstractArrow.class, new AABB(eye, eye).inflate(MeleeSilkInterceptMath.MAX_REACH),
@@ -317,6 +363,7 @@ public final class MeleeSilkIntercept {
             && GrapnelPositionTargets.allowedOrigin(owner, living.position(), false);
     }
     public static void tickServer(MinecraftServer server) {
+        // A missing or expired action is ambiguous: discard the observation without spending charge.
         REQUESTS.entrySet().removeIf(entry -> server.getPlayerList().getPlayer(entry.getKey()) != entry.getValue().owner()
             || !validRequest(entry.getValue().owner(), entry.getValue()));
         for (Held held : List.copyOf(HOLDS.values())) {

@@ -59,6 +59,16 @@ public final class SoulBladeSkills {
             this.owner = owner.getUUID(); this.dimension = owner.level().dimension(); this.gear = gear; this.expires = expires; this.stacks = 1;
         }
     }
+    /** A short-lived observation only; no charge is spent until resolveAirAttack succeeds. */
+    static final class AirAttack {
+        final ServerPlayer owner; final ServerLevel level; final Gear gear; final Charge charge;
+        final int stacks; final long born, expires;
+        boolean resolved;
+        AirAttack(ServerPlayer owner, Gear gear, Charge charge) {
+            this.owner = owner; this.level = owner.level(); this.gear = gear; this.charge = charge;
+            this.stacks = charge.stacks; this.born = level.getGameTime(); this.expires = charge.expires;
+        }
+    }
     public static final class Attack {
         final @Nullable Attack previous; final Player player; final ItemStack weapon; final Entity target; final @Nullable Gear gear;
         final boolean full; final Vec3 direction; @Nullable Weakpoint prepared;
@@ -234,18 +244,32 @@ public final class SoulBladeSkills {
             EnchantmentTarget.ATTACKER, victim, source); }
         finally { PRIMARY_REPLAY.remove(); }
     }
-    /** Only a client miss report can request this; the server owns every resource and readiness check. */
-    public static void onAirAttack(ServerPlayer owner) {
-        if (!ready(owner) || owner.containerMenu != owner.inventoryMenu || owner.isUsingItem()) return;
+    /** Snapshot the exact already-earned resource at the miss request, without consuming it. */
+    static @Nullable AirAttack reserveAirAttack(ServerPlayer owner) {
+        if (!ready(owner) || owner.containerMenu != owner.inventoryMenu || owner.isUsingItem()) return null;
         ItemStack weapon = owner.getMainHandItem(); Gear gear = selected(weapon);
         if (gear == null || !SMITE.equals(gear.pair().primaryId()) || !owns(owner, gear) || owner.cannotAttackWithItem(weapon, 5)
-            || owner.getAttackStrengthScale(0.5F) < FusionMatrixRegistry.serverSnapshot().economy().meleeFullCharge()) return;
-        Vec3 look = owner.getLookAngle();
-        if (!Double.isFinite(look.x) || !Double.isFinite(look.y) || !Double.isFinite(look.z) || look.lengthSqr() < 1.0E-8D) return;
+            || owner.getAttackStrengthScale(0.5F) < FusionMatrixRegistry.serverSnapshot().economy().meleeFullCharge()) return null;
         Charge charge = findCharge(owner, gear);
-        if (charge == null || charge.stacks <= 0 || !CHARGES.remove(charge)) return;
+        return charge == null || charge.stacks <= 0 ? null : new AirAttack(owner, gear, charge);
+    }
+    /** Consume at most once, after a matching server action and with its server-observed aim. */
+    static boolean resolveAirAttack(@Nullable AirAttack air, boolean requireCurrentCharge, Vec3 look) {
+        if (air == null || air.resolved) return false;
+        air.resolved = true;
+        ServerPlayer owner = air.owner; ItemStack weapon = air.gear.stack(); long now = air.level.getGameTime();
+        Gear current = selected(weapon);
+        if (!ready(owner) || owner.level() != air.level || now < air.born || now - air.born > 3L
+            || owner.containerMenu != owner.inventoryMenu || owner.isUsingItem() || owner.getMainHandItem() != weapon
+            || current == null || !current.pair().equals(air.gear.pair()) || !owns(owner, air.gear)
+            || !Double.isFinite(look.x) || !Double.isFinite(look.y) || !Double.isFinite(look.z) || look.lengthSqr() < 1.0E-8D
+            || (requireCurrentCharge && (owner.cannotAttackWithItem(weapon, 5)
+                || owner.getAttackStrengthScale(0.5F) < FusionMatrixRegistry.serverSnapshot().economy().meleeFullCharge()))
+            || findCharge(owner, air.gear) != air.charge || air.charge.stacks != air.stacks || air.charge.expires != air.expires
+            || !CHARGES.remove(air.charge)) return false;
         owner.resetAttackStrengthTicker(); // vanilla client also resets this for a miss
-        releaseBlade(owner, gear, null, look, charge.stacks);
+        releaseBlade(owner, air.gear, null, look, air.stacks);
+        return true;
     }
     private static void releaseBlade(ServerPlayer owner, Gear gear, @Nullable LivingEntity directVictim, Vec3 look, int stacks) {
         VirtualBlade.cast(owner, look, directVictim, param(BLADE, "blade_range_tenths", 90, 20, 160) / 10.0D,

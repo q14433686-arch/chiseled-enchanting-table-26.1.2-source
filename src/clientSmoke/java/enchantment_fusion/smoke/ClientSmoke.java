@@ -738,6 +738,7 @@ public final class ClientSmoke implements ClientModInitializer {
         acceptance.run("33.4-sharp-silk", () -> MeleeSilkInterceptProbe.exercise(sp, tablePos.above(180).east(12), "minecraft:sharpness"));
         acceptance.run("44.1-smite-silk", () -> MeleeSilkInterceptProbe.exercise(sp, tablePos.above(180).east(12), "minecraft:smite"));
         acceptance.run("44.1-bane-silk", () -> MeleeSilkInterceptProbe.exercise(sp, tablePos.above(180).east(12), "minecraft:bane_of_arthropods"));
+        acceptance.run("soul-silk-arbitration", () -> MeleeSilkInterceptProbe.exerciseCoexistence(sp, tablePos.above(180).east(12)));
         acceptance.run("33.4-silk-sharp", () -> MeleeSilkSealProbe.exercise(sp, tablePos.above(180).east(12), "minecraft:sharpness"));
         acceptance.run("44.1-silk-smite", () -> MeleeSilkSealProbe.exercise(sp, tablePos.above(180).east(12), "minecraft:smite"));
         acceptance.run("44.1-silk-bane", () -> MeleeSilkSealProbe.exercise(sp, tablePos.above(180).east(12), "minecraft:bane_of_arthropods"));

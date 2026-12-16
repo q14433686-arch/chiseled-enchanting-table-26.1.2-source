@@ -132,6 +132,7 @@ final class AcceptanceReport {
         plan("33.4-sharp-silk", "Sharpness ▷ Silk Touch: real arrow catch, direction, components and cleanup", "Not reached if setup fails; natural input, timing, multiplayer and third-party projectiles remain untested.");
         plan("44.1-smite-silk", "Smite ▷ Silk Touch: real arrow catch, direction, components and cleanup", "Not reached if setup fails; natural input, timing, multiplayer and third-party projectiles remain untested.");
         plan("44.1-bane-silk", "Bane ▷ Silk Touch: real arrow catch, direction, components and cleanup", "Not reached if setup fails; natural input, timing, multiplayer and third-party projectiles remain untested.");
+        plan("soul-silk-arbitration", "Soul Blade and melee silk: prepared real charges, correlated swing, spear miss and ambiguity guards", "Not reached if setup fails; actual input, packet timing, nested mods and multiplayer remain untested.");
         plan("33.4-44.1-runtime-compat", "Melee silk: natural input, PvP, armor, totems, save/unload and third-party hooks", "Not covered by the simulated single-player fixture.");
         plan("33.4-silk-sharp", "Silk Touch ▷ Sharpness: prepared hit, real permission, one release and cleanup", "Not reached if setup fails; natural input, shield timing, PvP and mod interactions remain separate.");
         plan("44.1-silk-smite", "Silk Touch ▷ Smite: qualified target, real permission, one release and cleanup", "Not reached if setup fails; natural input, shield timing, PvP and mod interactions remain separate.");

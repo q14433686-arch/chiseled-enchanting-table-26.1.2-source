@@ -11,7 +11,6 @@ import enchantment_fusion.mechanics.signatures.DurabilityReserveSkills;
 import enchantment_fusion.mechanics.signatures.EchoPathSkills;
 import enchantment_fusion.mechanics.signatures.MomentumSealSkills;
 import enchantment_fusion.mechanics.signatures.FireTradeoffSkills;
-import enchantment_fusion.mechanics.signatures.SoulBladeSkills;
 import enchantment_fusion.mechanics.signatures.SealedOreSkills;
 import enchantment_fusion.mechanics.signatures.FortuneBankSkills;
 import enchantment_fusion.mechanics.signatures.WaterPressureSkills;
@@ -289,8 +288,12 @@ public final class FusionSkillNetworking {
                 if (ctx.server().getPlayerList().getPlayer(player.getUUID()) != player) return;
                 long tick = player.level().getGameTime();
                 Long previous = LAST_AIR_ATTACK.put(player.getUUID(), tick);
-                if ((previous == null || previous != tick) && !MeleeSilkIntercept.requestAirAttack(player))
-                    SoulBladeSkills.onAirAttack(player);
+                if (previous != null && previous == tick) {
+                    // Two reports before an action cannot be reliably paired with a later swing.
+                    MeleeSilkIntercept.invalidatePendingAttack(player);
+                    return;
+                }
+                MeleeSilkIntercept.requestAirAttack(player);
             });
         });
     }

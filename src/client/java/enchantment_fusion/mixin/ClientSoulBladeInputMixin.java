@@ -40,7 +40,8 @@ public abstract class ClientSoulBladeInputMixin {
             || !ClientPlayNetworking.canSend(FusionSkillNetworking.AirAttackPayload.TYPE)) return;
         var stack = client.player.getMainHandItem();
         boolean equipped = stack.getOrDefault(FusionDataComponents.FUSED_PAIRS, FusedEnchantmentList.EMPTY).pairs().stream()
-            .anyMatch(pair -> MeleeSilkIntercept.applies(pair, stack));
+            .anyMatch(pair -> SoulBladeSkills.applies(pair, stack, SoulBladeSkills.BLADE)
+                || MeleeSilkIntercept.applies(pair, stack));
         if (equipped && client.gameMode != null) {
             ((ClientGameModeAccessor) (Object) client.gameMode).ef$ensureHasSentCarriedItem();
             ClientPlayNetworking.send(FusionSkillNetworking.AirAttackPayload.INSTANCE);

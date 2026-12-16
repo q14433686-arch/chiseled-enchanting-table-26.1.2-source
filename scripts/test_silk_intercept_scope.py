@@ -13,24 +13,42 @@ class SilkInterceptScopeTest(unittest.TestCase):
     def test_request_is_bound_to_an_actual_main_hand_swing_or_native_spear_attack(self):
         skill = source("src/main/java/enchantment_fusion/mechanics/signatures/MeleeSilkIntercept.java")
         for fragment in ("REQUEST_TICKS = 2L", "request.owner() == owner", "owner.getMainHandItem() == request.weapon()",
+                         "ItemStack.matches(request.weapon(), request.weaponValue())",
                          "request.pair().equals(selected(request.weapon()))", "fullSwing(owner, request.weapon())",
                          "pending.weapon().get(DataComponents.PIERCING_WEAPON) == behavior",
-                         "if (!completed || swing.collision || swing.ambiguous || swing.request == null) return;"):
+                         "if (!completed || swing.collision || swing.ambiguous || swing.request == null",
+                         "!swing.reset.isUnambiguous()"):
             self.assertIn(fragment, skill)
         request = skill[skill.index("public static boolean requestAirAttack"):skill.index("public static void onSwing")]
         self.assertNotIn("catchArrow(", request)
+        self.assertNotIn("resolveAirAttack(", request)
         self.assertIn("REQUESTS.size() >= LIMIT) return false", request)
+        self.assertIn("previous != null && validRequest(owner, previous)) return false", request)
+        tick = skill[skill.index("public static void tickServer"):skill.index("public static void unloaded")]
+        self.assertNotIn("resolveAirAttack(", tick)
+        self.assertIn("!validRequest(entry.getValue().owner(), entry.getValue())", tick)
         self.assertIn("MeleeSilkIntercept.onSwing(player, packet.getHand())",
                       source("src/main/java/enchantment_fusion/mixin/ServerSwingWindCoreMixin.java"))
         spear = source("src/main/java/enchantment_fusion/mixin/PiercingWeaponGrapnelMixin.java")
         self.assertIn("MeleeSilkIntercept.beginSpear", spear)
         self.assertIn("MeleeSilkIntercept.endSpear(silk, completed)", spear)
+        self.assertIn("MeleeSilkIntercept.beginSpearReset(attacker)", spear)
+        self.assertIn("MeleeSilkIntercept.endSpearReset(reset, attacker, completed)", spear)
         self.assertIn("previous.ambiguous = true", skill)
-        self.assertIn("MeleeSilkIntercept.spearCollision(player, slot)",
-                      source("src/main/java/enchantment_fusion/mixin/PlayerAmberAttackMixin.java"))
+        player = source("src/main/java/enchantment_fusion/mixin/PlayerAmberAttackMixin.java")
+        self.assertIn("MeleeSilkIntercept.spearCollision(player, slot)", player)
+        self.assertIn('method = "resetAttackStrengthTicker"', player)
+        self.assertIn('method = "resetOnlyAttackStrengthTicker"', player)
+        network = source("src/main/java/enchantment_fusion/menu/FusionSkillNetworking.java")
+        self.assertNotIn("SoulBladeSkills.onAirAttack", network)
+        self.assertIn("MeleeSilkIntercept.invalidatePendingAttack(player)", network)
+        blade = source("src/main/java/enchantment_fusion/mechanics/signatures/SoulBladeSkills.java")
+        self.assertIn("findCharge(owner, air.gear) != air.charge", blade)
+        self.assertIn("air.charge.stacks != air.stacks", blade)
         client = source("src/client/java/enchantment_fusion/mixin/ClientSoulBladeInputMixin.java")
         self.assertIn("MultiPlayerGameMode;piercingAttack", client)
         self.assertIn("client.hitResult.getType() != HitResult.Type.MISS", client)
+        self.assertEqual(2, client.count("SoulBladeSkills.applies(pair, stack, SoulBladeSkills.BLADE)"))
         self.assertEqual(2, client.count("ef$ensureHasSentCarriedItem()"))
         self.assertIn('@Invoker("ensureHasSentCarriedItem")',
                       source("src/client/java/enchantment_fusion/mixin/ClientGameModeAccessor.java"))
