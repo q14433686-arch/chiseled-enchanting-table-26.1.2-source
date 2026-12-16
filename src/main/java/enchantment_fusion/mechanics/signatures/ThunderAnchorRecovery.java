@@ -35,6 +35,7 @@ public final class ThunderAnchorRecovery {
     private static final ThreadLocal<Release> RELEASE = new ThreadLocal<>();
     private static final ThreadLocal<Attack> ATTACK = new ThreadLocal<>();
     private static final ThreadLocal<Touch> TOUCH = new ThreadLocal<>();
+    private static boolean initialized;
 
     private record Flight(UUID owner, ResourceKey<Level> dimension, ItemStack stack, FusedPair pair, long expires) {}
     private record Hit(Flight flight, Vec3 position, long expires) {}
@@ -50,7 +51,8 @@ public final class ThunderAnchorRecovery {
     public static final class Attack {
         final @Nullable Attack previous; final ServerPlayer owner; final ServerLevel level; final ThrownTrident trident;
         final Flight flight; final LivingEntity target; final Vec3 position; final long tick;
-        boolean damageSeen, confirmed, ambiguous;
+        @Nullable DamageSource source;
+        int observedLosses; boolean damageSeen, confirmed, ambiguous;
         Attack(@Nullable Attack previous, ServerPlayer owner, ThrownTrident trident, Flight flight, LivingEntity target, Vec3 position) {
             this.previous = previous; this.owner = owner; level = owner.level(); this.trident = trident; this.flight = flight;
             this.target = target; this.position = position; tick = level.getGameTime();
@@ -74,6 +76,19 @@ public final class ThunderAnchorRecovery {
         Pickup(Touch touch) { this.touch = touch; receipt = RealInventoryInsertion.capture(touch.owner.getInventory()); }
     }
     private ThunderAnchorRecovery() {}
+
+    public static void init() {
+        if (initialized) return;
+        initialized = true;
+        ConfirmedLivingDamage.register(ThunderAnchorRecovery::observeLoss);
+    }
+    /** Other or repeated losses to this target during the hit make its attribution ambiguous. */
+    private static void observeLoss(ConfirmedLivingDamage.Hit hit) {
+        Attack attack = ATTACK.get();
+        if (attack == null || hit.victim() != attack.target) return;
+        if (hit.level() != attack.level || attack.source == null || hit.source() != attack.source
+            || ++attack.observedLosses != 1) attack.ambiguous = true;
+    }
 
     private static boolean sameExceptWear(ItemStack before, ItemStack after) {
         if (before.isEmpty() || after.isEmpty() || before.getCount() != 1 || after.getCount() != 1
@@ -141,14 +156,16 @@ public final class ThunderAnchorRecovery {
         if (source.getDirectEntity() != trident || source.getEntity() != attack.owner
             || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || source.is(DamageTypeTags.BYPASSES_EFFECTS)
             || source.is(DamageTypeTags.BYPASSES_ENCHANTMENTS)) return null;
+        attack.source = source;
         return new Damage(attack);
     }
     public static void afterDamage(@Nullable Damage damage, boolean accepted) {
         if (damage == null) return;
         Attack attack = damage.attack;
         if (ATTACK.get() != attack) { attack.ambiguous = true; return; }
-        attack.confirmed = accepted && ConfirmedMeleeMath.actualLoss(damage.health, damage.absorption,
-            attack.target.getHealth(), attack.target.getAbsorptionAmount()) > 0;
+        attack.confirmed = accepted && !attack.ambiguous && attack.observedLosses == 1
+            && ConfirmedMeleeMath.actualLoss(damage.health, damage.absorption,
+                attack.target.getHealth(), attack.target.getAbsorptionAmount()) > 0;
     }
     public static void endEntity(@Nullable Attack attack, boolean completed) {
         if (attack == null) return;

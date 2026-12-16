@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -57,6 +58,18 @@ final class ThunderAnchorProbe {
         int oldTicks = ticks.getInt(player); float oldDamage = damage.getFloat(player); Object oldItem = item.get(player);
         AABB area = new AABB(origin).inflate(16); Set<UUID> existing = tridentIds(level, area);
         Map<BlockPos, BlockState> saved = new LinkedHashMap<>();
+        boolean[] nest = {false}, deny = {false}; LivingEntity[] testedTarget = {null};
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+            if (entity != testedTarget[0] || !(source.getDirectEntity() instanceof ThrownTrident)) return true;
+            if (deny[0]) return false;
+            if (nest[0]) {
+                nest[0] = false;
+                entity.invulnerableTime = 0;
+                entity.hurtServer(level, level.damageSources().magic(), 1.0F);
+                entity.invulnerableTime = 0;
+            }
+            return true;
+        });
         try (SharedMeleeFixture f = new SharedMeleeFixture(player, origin)) {
             for (int x = -2; x <= 8; x++) for (int z = -1; z <= 1; z++) for (int y = 0; y <= 2; y++) {
                 BlockPos pos = origin.offset(x, y, z); BlockState state = level.getBlockState(pos);
@@ -80,6 +93,21 @@ final class ThunderAnchorProbe {
                 reset(player, inventory, start); ThrownTrident friendly = heldThrow(player, weapon(level, pair, nativePrimary), area);
                 villager.invulnerableTime = 0; hit(friendly, villager); groundAndTouch(friendly, player, level, ground);
                 require(friendly.isRemoved() && !marked(player), "A protected villager cannot create an anchor");
+
+                reset(player, inventory, start); ThrownTrident cancelled = heldThrow(player, weapon(level, pair, nativePrimary), area);
+                testedTarget[0] = enemy; deny[0] = true; enemy.invulnerableTime = 0; float beforeHit = enemy.getHealth();
+                hit(cancelled, enemy); deny[0] = false;
+                require(enemy.getHealth() == beforeHit && !pending(cancelled), "A denied hit cannot leave pending anchor evidence");
+                groundAndTouch(cancelled, player, level, ground);
+                require(!marked(player), "Picking up a denied hit cannot claim an anchor");
+
+                reset(player, inventory, start); ThrownTrident nested = heldThrow(player, weapon(level, pair, nativePrimary), area);
+                nest[0] = true; enemy.invulnerableTime = 0; beforeHit = enemy.getHealth(); hit(nested, enemy);
+                require(!nest[0] && enemy.getHealth() < beforeHit && !pending(nested),
+                    "A different nested loss during a real trident hit makes attribution ambiguous");
+                groundAndTouch(nested, player, level, ground);
+                require(!marked(player), "An ambiguous nested hit cannot issue a recovered anchor");
+                testedTarget[0] = null;
 
                 reset(player, inventory, start); ThrownTrident full = heldThrow(player, weapon(level, pair, nativePrimary), area);
                 enemy.invulnerableTime = 0; hit(full, enemy);
@@ -112,8 +140,14 @@ final class ThunderAnchorProbe {
                 player.move(MoverType.SELF, new Vec3(1.5D, 0, 0));
                 player.move(MoverType.SELF, new Vec3(1.5D, 0, 0));
                 player.move(MoverType.SELF, new Vec3(0.4D, 0, 0));
+                require(dashing(player) && enemy.getHealth() == health && villager.getHealth() == protectedHealth,
+                    "Observed contact cannot damage before the end-of-tick position check");
+                clearSpin(player); // Simulate a spin ending on collision after the observed movement.
+                ThunderAnchorSkills.tickServer(level.getServer());
                 require(enemy.getHealth() < health && villager.getHealth() == protectedHealth && !dashing(player),
-                    "Actual contact discharges once against an eligible enemy, not the protected villager");
+                    "Settled contact discharges once against an eligible enemy, not the protected villager");
+                float afterDischarge = enemy.getHealth(); ThunderAnchorSkills.tickServer(level.getServer());
+                require(enemy.getHealth() == afterDischarge, "A settled dash cannot discharge twice");
                 require(level.getEntitiesOfClass(LightningBolt.class, area).size() == bolts, "The dash discharge is virtual, not a new bolt");
                 for (var entry : beforeDash.entrySet()) require(level.getBlockState(entry.getKey()).equals(entry.getValue()),
                     "The virtual dash discharge cannot replace water or place fire");
@@ -137,8 +171,19 @@ final class ThunderAnchorProbe {
                 charge(player, recovered, 10); require(dashing(player), "Teleport control needs an attributed dash");
                 player.setPos(start.add(4, 0, 0)); ThunderAnchorSkills.tickServer(level.getServer());
                 require(!dashing(player) && enemy.getHealth() == health, "A teleport without observed movement cannot discharge");
+
+                reset(player, inventory, start); ThrownTrident corrected = heldThrow(player, weapon(level, pair, nativePrimary), area);
+                enemy.invulnerableTime = 0; hit(corrected, enemy); groundAndTouch(corrected, player, level, ground);
+                recovered = inventory.getItem(0); require(marked(player), "Correction control needs a recovered anchor");
+                player.setYRot(0); player.setXRot(0); player.setDeltaMovement(Vec3.ZERO); enemy.invulnerableTime = 0; health = enemy.getHealth();
+                charge(player, recovered, 10); player.move(MoverType.SELF, new Vec3(3.4D, 0, 0));
+                require(dashing(player) && enemy.getHealth() == health, "Prepared contact must wait for settlement");
+                player.setPos(start); ThunderAnchorSkills.tickServer(level.getServer());
+                require(!dashing(player) && enemy.getHealth() == health,
+                    "A same-tick correction after observed contact cannot deal damage");
             }
         } finally {
+            nest[0] = false; deny[0] = false; testedTarget[0] = null;
             ThunderAnchorRecovery.clearPlayer(player.getUUID()); ThunderAnchorSkills.clearPlayer(player.getUUID());
             for (ThrownTrident trident : level.getEntitiesOfClass(ThrownTrident.class, area)) if (!existing.contains(trident.getUUID())) trident.discard();
             for (var entry : saved.entrySet()) level.setBlockAndUpdate(entry.getKey(), entry.getValue());

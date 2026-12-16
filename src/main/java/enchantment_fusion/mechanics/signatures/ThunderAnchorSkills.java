@@ -44,7 +44,7 @@ public final class ThunderAnchorSkills {
     }
     private static final class Dash {
         final Mark mark; final EquipmentSlot slot; final ResourceKey<Level> dimension; final long expires; final Vec3 impulse;
-        Vec3 last; double traveled; int steps;
+        Vec3 last; @Nullable Vec3 contactFrom, contactTo; double traveled; int steps;
         Dash(Guidance guidance, Vec3 impulse) {
             mark = guidance.mark; slot = guidance.slot; dimension = guidance.owner.level().dimension();
             expires = guidance.owner.level().getGameTime() + DASH_TICKS; last = guidance.owner.position(); this.impulse = impulse;
@@ -54,6 +54,7 @@ public final class ThunderAnchorSkills {
     public static void init() {
         if (initialized) return;
         initialized = true;
+        ThunderAnchorRecovery.init();
         ConfirmedPlayerMove.register(new ConfirmedPlayerMove.Observer() {
             @Override public boolean interested(ServerPlayer owner) { return DASHES.containsKey(owner.getUUID()); }
             @Override public double maxStep() { return 12.0D; }
@@ -77,10 +78,13 @@ public final class ThunderAnchorSkills {
                 dash.last = step.to(); dash.traveled = traveled; dash.steps++;
                 double height = owner.getBbHeight() * 0.5D;
                 Vec3 from = step.from().add(0, height, 0), to = step.to().add(0, height, 0);
-                if (ThunderAnchorMath.touches(from, to, dash.mark.position(), CONTACT)
+                // The movement packet may still be rejected or corrected after Entity.move returns.
+                // Record the collision now but wait for the end-of-tick position check before damage.
+                if (dash.contactFrom == null && ThunderAnchorMath.touches(from, to, dash.mark.position(), CONTACT)
                     && GrapnelPositionTargets.allowedOrigin(owner, dash.mark.position(), false)
-                    && VirtualCombatSight.clear(owner.level(), owner, from, dash.mark.position())
-                    && DASHES.remove(owner.getUUID(), dash)) discharge(owner, dash.mark);
+                    && VirtualCombatSight.clear(owner.level(), owner, from, dash.mark.position())) {
+                    dash.contactFrom = from; dash.contactTo = to;
+                }
             }
             @Override public void invalid(ServerPlayer owner) { DASHES.remove(owner.getUUID()); }
         });
@@ -183,8 +187,20 @@ public final class ThunderAnchorSkills {
         });
         for (var entry : List.copyOf(DASHES.entrySet())) {
             ServerPlayer owner = server.getPlayerList().getPlayer(entry.getKey()); Dash dash = entry.getValue();
-            if (owner == null || !valid(owner, dash) || !near(owner.position(), dash.last) || !owner.isAutoSpinAttack())
+            if (owner == null || !valid(owner, dash) || !near(owner.position(), dash.last)) {
+                DASHES.remove(entry.getKey(), dash); continue;
+            }
+            Vec3 from = dash.contactFrom, to = dash.contactTo;
+            if (from != null && to != null) {
+                // The spin may end on a legitimate entity or block collision after this step.
+                // Recheck the path and permission at settlement, and consume before callbacks.
+                boolean contact = ThunderAnchorMath.touches(from, to, dash.mark.position(), CONTACT)
+                    && GrapnelPositionTargets.allowedOrigin(owner, dash.mark.position(), false)
+                    && VirtualCombatSight.clear(owner.level(), owner, from, dash.mark.position());
+                if (DASHES.remove(entry.getKey(), dash) && contact) discharge(owner, dash.mark);
+            } else if (!owner.isAutoSpinAttack() || owner.getWeaponItem() != dash.mark.stack()) {
                 DASHES.remove(entry.getKey(), dash);
+            }
         }
     }
     public static void clearPlayer(UUID owner) { MARKS.remove(owner); DASHES.remove(owner); }

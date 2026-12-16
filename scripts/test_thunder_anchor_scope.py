@@ -25,8 +25,9 @@ class ThunderAnchorScopeTest(unittest.TestCase):
         recovery = source("src/main/java/enchantment_fusion/mechanics/signatures/ThunderAnchorRecovery.java")
         for needle in ("owner.getUseItemRemainingTicks() != remaining", "!frame.hand.isEmpty()",
                        "GrapnelTridentFlight.valid", "LoyaltyGuard.eligibleTarget",
-                       "ConfirmedMeleeMath.actualLoss", "RealInventoryInsertion.capture",
-                       "pickup.receipt.inserted", "touch.trident.isRemoved()",
+                       "ConfirmedMeleeMath.actualLoss", "ConfirmedLivingDamage.register",
+                       "hit.source() != attack.source", "attack.observedLosses == 1",
+                       "RealInventoryInsertion.capture", "pickup.receipt.inserted", "touch.trident.isRemoved()",
                        "RealInventoryInsertion.unique"):
             self.assertIn(needle, recovery)
         self.assertNotIn("getEntitiesOfClass", recovery)
@@ -42,6 +43,13 @@ class ThunderAnchorScopeTest(unittest.TestCase):
                        "GrapnelPositionTargets.allowedOrigin", "DASHES.remove(owner.getUUID(), dash)",
                        "VirtualArc.chain", "new ClientboundSetEntityMotionPacket(owner)"):
             self.assertIn(needle, skills)
+        moved = skills[skills.index("@Override public void moved"):skills.index("@Override public void invalid")]
+        self.assertIn("dash.contactFrom = from", moved)
+        self.assertNotIn("discharge(", moved)
+        self.assertIn("!near(owner.position(), dash.last)", skills)
+        self.assertIn("DASHES.remove(entry.getKey(), dash) && contact", skills)
+        self.assertIn("ServerTickEvents.END_SERVER_TICK.register", source(
+            "src/main/java/enchantment_fusion/mechanics/MatrixRuntimeHooks.java"))
         self.assertNotIn("setPos(", skills)
         self.assertNotIn("setBlock", skills)
         self.assertIn("ThunderAnchorSkills.isPair(pair) && !ThunderAnchorSkills.supportsCarrier(actual)",
