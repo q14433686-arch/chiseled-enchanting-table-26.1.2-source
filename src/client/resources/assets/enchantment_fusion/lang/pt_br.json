@@ -1227,5 +1227,11 @@
   "message.enchantment_fusion.thunder_rail_marked": "Duas âncoras prontas; use Correnteza novamente.",
   "skill.enchantment_fusion.thunder_anchor": "Investida à âncora elétrica",
   "tooltip.enchantment_fusion.thunder_anchor": "Canalização ▷ Correnteza: um tridente realmente lançado que fere um inimigo elegível deixa uma âncora por 10 segundos. Recupere o mesmo tridente e carregue-o agachado na água ou na chuva para avançar até uma âncora desobstruída em até 24 blocos. Só a chegada real eletrocuta inimigos elegíveis próximos. A canalização normal exige tempestade e afeta entidades; o raio desta fusão não coloca blocos de fogo.",
-  "message.enchantment_fusion.thunder_anchor_ready": "Âncora elétrica pronta; use o tridente recuperado agachado na água ou na chuva."
+  "message.enchantment_fusion.thunder_anchor_ready": "Âncora elétrica pronta; use o tridente recuperado agachado na água ou na chuva.",
+  "skill.enchantment_fusion.melee_silk_intercept": "Captura delicada",
+  "tooltip.enchantment_fusion.melee_silk_intercept": "Um golpe no ar totalmente carregado captura por até 3 segundos uma flecha inimiga real normal, com efeito ou espectral a até 3,5 blocos, preservando seus atributos. Ative para refleti-la na direção da mira; agachado, retome a trajetória original. Só atinge inimigos válidos e não copia munição.",
+  "message.enchantment_fusion.melee_silk_held": "Flecha capturada. Mire e ative; agachado, restaure a trajetória.",
+  "message.enchantment_fusion.melee_silk_released": "Flecha original refletida.",
+  "message.enchantment_fusion.melee_silk_cancelled": "Trajetória original restaurada.",
+  "tooltip.enchantment_fusion.legacy_melee_silk_intercept_carrier": "Um suporte antigo incompatível mantém o efeito; a nova captura exige espada, machado, lança ou maça."
 }

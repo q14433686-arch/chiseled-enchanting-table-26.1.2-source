@@ -1227,5 +1227,11 @@
   "message.enchantment_fusion.thunder_rail_marked": "Due ancore posate; usa di nuovo Risacca.",
   "skill.enchantment_fusion.thunder_anchor": "Scatto all’ancora elettrica",
   "tooltip.enchantment_fusion.thunder_anchor": "Canalizzazione ▷ Risacca: un tridente realmente lanciato che ferisce un nemico idoneo lascia un’ancora per 10 secondi. Recupera lo stesso tridente e caricalo accovacciato in acqua o sotto la pioggia per scattare verso un’ancora libera entro 24 blocchi. Solo l’arrivo effettivo folgora i nemici idonei vicini. La canalizzazione normale richiede un temporale e agisce sulle entità; il fulmine di questa fusione non colloca blocchi di fuoco.",
-  "message.enchantment_fusion.thunder_anchor_ready": "Ancora elettrica pronta; usa il tridente recuperato accovacciato in acqua o sotto la pioggia."
+  "message.enchantment_fusion.thunder_anchor_ready": "Ancora elettrica pronta; usa il tridente recuperato accovacciato in acqua o sotto la pioggia.",
+  "skill.enchantment_fusion.melee_silk_intercept": "Cattura delicata",
+  "tooltip.enchantment_fusion.melee_silk_intercept": "Un colpo a vuoto completamente carico cattura per massimo 3 secondi una vera freccia nemica normale, con effetto o spettrale entro 3,5 blocchi, conservandone gli attributi. Attiva per rifletterla verso la mira; attiva accovacciato per ripristinare la traiettoria. Colpisce solo nemici validi e non copia munizioni.",
+  "message.enchantment_fusion.melee_silk_held": "Freccia catturata. Mira e attiva; accovacciato ripristina la traiettoria.",
+  "message.enchantment_fusion.melee_silk_released": "Freccia originale riflessa.",
+  "message.enchantment_fusion.melee_silk_cancelled": "Traiettoria originale ripristinata.",
+  "tooltip.enchantment_fusion.legacy_melee_silk_intercept_carrier": "Un vecchio supporto incompatibile conserva l’effetto; la nuova cattura richiede spada, ascia, lancia o mazza."
 }

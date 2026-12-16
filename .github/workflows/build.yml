@@ -60,6 +60,7 @@ jobs:
           python3 scripts/test_acceptance_inventory.py
           python3 scripts/test_discussed_scope.py
           python3 scripts/test_fusion_batch_index.py
+          python3 scripts/test_silk_intercept_scope.py
 
       - name: 26.3 sync and 26.1.2 boundary regression checks
         run: python3 scripts/test_sync_26_1_2.py

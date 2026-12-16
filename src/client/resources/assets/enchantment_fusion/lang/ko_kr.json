@@ -1227,5 +1227,11 @@
   "message.enchantment_fusion.thunder_rail_marked": "두 닻 설치 완료. 급류를 다시 사용하세요.",
   "skill.enchantment_fusion.thunder_anchor": "번개 닻 돌진",
   "tooltip.enchantment_fusion.thunder_anchor": "집전 ▷ 급류: 실제로 던진 삼지창으로 적격 적에게 피해를 주면 10초 동안 번개 닻이 남습니다. 같은 삼지창을 회수한 뒤 물이나 비 속에서 웅크려 충전하고 놓으면 24블록 이내의 막히지 않은 닻으로 돌진합니다. 실제로 도착해야 주변 적격 적에게 전격을 가합니다. 원래 집전은 뇌우가 필요하고 개체에 영향을 주며, 이 조합의 번개는 불 블록을 놓지 않습니다.",
-  "message.enchantment_fusion.thunder_anchor_ready": "번개 닻 준비 완료. 물이나 비 속에서 회수한 삼지창을 웅크려 사용하세요."
+  "message.enchantment_fusion.thunder_anchor_ready": "번개 닻 준비 완료. 물이나 비 속에서 회수한 삼지창을 웅크려 사용하세요.",
+  "skill.enchantment_fusion.melee_silk_intercept": "투사체 보존 차단",
+  "tooltip.enchantment_fusion.melee_silk_intercept": "완충 상태로 허공을 휘두르면 3.5블록 안의 적 일반 화살, 물약 화살 또는 분광 화살 하나를 실제 속성 그대로 최대 3초간 붙잡습니다. 조준 후 스킬을 쓰면 반사하고, 웅크린 채 쓰면 원래 궤도로 돌려보냅니다. 유효한 적만 맞으며 탄약은 복제되지 않습니다.",
+  "message.enchantment_fusion.melee_silk_held": "화살을 잡았습니다. 조준 후 스킬 사용, 웅크려 사용하면 원래 궤도로 복원합니다.",
+  "message.enchantment_fusion.melee_silk_released": "원래 화살을 반사했습니다.",
+  "message.enchantment_fusion.melee_silk_cancelled": "원래 화살 궤도를 복원했습니다.",
+  "tooltip.enchantment_fusion.legacy_melee_silk_intercept_carrier": "기존 비호환 장비는 원래 효과를 유지합니다. 새 화살 차단에는 검, 도끼, 창 또는 철퇴가 필요합니다."
 }

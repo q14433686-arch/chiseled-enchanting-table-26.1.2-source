@@ -28,6 +28,7 @@ import enchantment_fusion.mechanics.signatures.MeleeWorkSkills;
 import enchantment_fusion.mechanics.signatures.MeleeMendingSkills;
 import enchantment_fusion.mechanics.signatures.MeleeFortuneSkills;
 import enchantment_fusion.mechanics.signatures.MeleeSilkSealSkills;
+import enchantment_fusion.mechanics.signatures.MeleeSilkIntercept;
 import enchantment_fusion.mechanics.signatures.MeleeFireSkills;
 import enchantment_fusion.mechanics.signatures.MeleeFrostSkills;
 import enchantment_fusion.mechanics.signatures.MeleeLightningSkills;
@@ -113,6 +114,7 @@ public final class FusionSkillNetworking {
         MELEE_MENDING("skill.enchantment_fusion.melee_mending"),
         MELEE_FORTUNE("skill.enchantment_fusion.melee_fortune"),
         MELEE_SILK_SEAL("skill.enchantment_fusion.melee_silk_seal"),
+        MELEE_SILK_INTERCEPT("skill.enchantment_fusion.melee_silk_intercept"),
         MELEE_FIRE("skill.enchantment_fusion.melee_fire"),
         MELEE_FROST("skill.enchantment_fusion.melee_frost"),
         MELEE_LIGHTNING("skill.enchantment_fusion.melee_lightning"),
@@ -162,6 +164,7 @@ public final class FusionSkillNetworking {
         if (MeleeMendingSkills.hasEquipped(player)) skills.add(Skill.MELEE_MENDING);
         if (MeleeFortuneSkills.hasEquipped(player)) skills.add(Skill.MELEE_FORTUNE);
         if (MeleeSilkSealSkills.hasEquipped(player)) skills.add(Skill.MELEE_SILK_SEAL);
+        if (MeleeSilkIntercept.hasEquipped(player)) skills.add(Skill.MELEE_SILK_INTERCEPT);
         if (MeleeFireSkills.hasEquipped(player)) skills.add(Skill.MELEE_FIRE);
         if (MeleeFrostSkills.hasEquipped(player)) skills.add(Skill.MELEE_FROST);
         if (MeleeLightningSkills.hasEquipped(player)) skills.add(Skill.MELEE_LIGHTNING);
@@ -242,6 +245,7 @@ public final class FusionSkillNetworking {
             case MELEE_MENDING -> MeleeMendingSkills.activate(player);
             case MELEE_FORTUNE -> MeleeFortuneSkills.activate(player);
             case MELEE_SILK_SEAL -> MeleeSilkSealSkills.activate(player);
+            case MELEE_SILK_INTERCEPT -> MeleeSilkIntercept.activate(player);
             case MELEE_FIRE -> MeleeFireSkills.activate(player);
             case MELEE_FROST -> MeleeFrostSkills.activate(player);
             case MELEE_LIGHTNING -> MeleeLightningSkills.activate(player);
@@ -285,7 +289,8 @@ public final class FusionSkillNetworking {
                 if (ctx.server().getPlayerList().getPlayer(player.getUUID()) != player) return;
                 long tick = player.level().getGameTime();
                 Long previous = LAST_AIR_ATTACK.put(player.getUUID(), tick);
-                if (previous == null || previous != tick) SoulBladeSkills.onAirAttack(player);
+                if ((previous == null || previous != tick) && !MeleeSilkIntercept.requestAirAttack(player))
+                    SoulBladeSkills.onAirAttack(player);
             });
         });
     }

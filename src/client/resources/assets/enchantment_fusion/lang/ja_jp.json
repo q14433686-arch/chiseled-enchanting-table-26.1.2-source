@@ -1227,5 +1227,11 @@
   "message.enchantment_fusion.thunder_rail_marked": "双錨を設置。もう一度激流を使うと雷軌を放つ。",
   "skill.enchantment_fusion.thunder_anchor": "雷錨突進",
   "tooltip.enchantment_fusion.thunder_anchor": "召雷 ▷ 激流：実際に投げたトライデントで対象となる敵にダメージを与えると、10秒間の雷錨が残る。同じトライデントを回収し、水中または雨中でスニークしながら溜めて放つと、24ブロック以内の遮られていない錨へ突進する。実際に到達すると周囲の対象となる敵に電撃を放つ。通常の召雷は雷雨が必要で、実体への影響は残る。この融合の雷は火ブロックを置かない。",
-  "message.enchantment_fusion.thunder_anchor_ready": "雷錨が準備完了。回収したトライデントを水中か雨中でスニーク使用。"
+  "message.enchantment_fusion.thunder_anchor_ready": "雷錨が準備完了。回収したトライデントを水中か雨中でスニーク使用。",
+  "skill.enchantment_fusion.melee_silk_intercept": "矢留めの技巧",
+  "tooltip.enchantment_fusion.melee_silk_intercept": "最大チャージの空振りで、3.5ブロック以内の敵の通常矢・薬の矢・光の矢を1本だけ実体のまま最大3秒捕らえる。スキルで視線方向へ反射、スニークしながらなら元の軌道へ戻す。有効な敵だけに命中し、矢は複製しない。",
+  "message.enchantment_fusion.melee_silk_held": "矢を捕獲。狙ってスキル、スニークしながらなら元に戻す。",
+  "message.enchantment_fusion.melee_silk_released": "元の矢を反射した。",
+  "message.enchantment_fusion.melee_silk_cancelled": "元の矢の軌道に戻した。",
+  "tooltip.enchantment_fusion.legacy_melee_silk_intercept_carrier": "旧来の非対応アイテムは元の効果を保持。新しい矢留めには剣・斧・槍・メイスが必要。"
 }

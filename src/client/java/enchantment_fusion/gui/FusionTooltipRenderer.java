@@ -55,6 +55,7 @@ import enchantment_fusion.mechanics.signatures.MeleeWorkSkills;
 import enchantment_fusion.mechanics.signatures.MeleeMendingSkills;
 import enchantment_fusion.mechanics.signatures.MeleeFortuneSkills;
 import enchantment_fusion.mechanics.signatures.MeleeSilkSealSkills;
+import enchantment_fusion.mechanics.signatures.MeleeSilkIntercept;
 import enchantment_fusion.mechanics.signatures.MeleeFireSkills;
 import enchantment_fusion.mechanics.signatures.MeleeFrostSkills;
 import enchantment_fusion.mechanics.signatures.MeleeLightningSkills;
@@ -376,6 +377,9 @@ public final class FusionTooltipRenderer {
             boolean meleeSilkSealTemplate = MeleeSilkSealSkills.matches(pair);
             boolean legacyMeleeSilkSealCarrier = !stack.is(FusionItems.FUSED_ENCHANTED_BOOK) && meleeSilkSealTemplate
                 && !MeleeSilkSealSkills.applies(pair, stack);
+            boolean meleeSilkInterceptTemplate = MeleeSilkIntercept.matches(pair);
+            boolean legacyMeleeSilkInterceptCarrier = !stack.is(FusionItems.FUSED_ENCHANTED_BOOK) && meleeSilkInterceptTemplate
+                && !MeleeSilkIntercept.applies(pair, stack);
             boolean meleeFireTemplate = MeleeFireSkills.matches(pair);
             boolean legacyMeleeFireCarrier = !stack.is(FusionItems.FUSED_ENCHANTED_BOOK) && meleeFireTemplate
                 && !MeleeFireSkills.applies(pair, stack);
@@ -499,6 +503,9 @@ public final class FusionTooltipRenderer {
                 if (shift && meleeSilkSealTemplate && !legacyMeleeSilkSealCarrier) {
                     lines.add(Component.translatable("tooltip.enchantment_fusion.melee_silk_seal").withStyle(ChatFormatting.AQUA));
                 }
+                if (shift && meleeSilkInterceptTemplate && !legacyMeleeSilkInterceptCarrier) {
+                    lines.add(Component.translatable("tooltip.enchantment_fusion.melee_silk_intercept").withStyle(ChatFormatting.AQUA));
+                }
                 if (shift && meleeFireTemplate && !legacyMeleeFireCarrier) {
                     lines.add(Component.translatable(MeleeFireSkills.attackFirst(pair)
                         ? "tooltip.enchantment_fusion.melee_fire_extract" : "tooltip.enchantment_fusion.melee_fire_follow").withStyle(ChatFormatting.AQUA));
@@ -620,6 +627,8 @@ public final class FusionTooltipRenderer {
                             ? "tooltip.enchantment_fusion.melee_fortune_refresh" : "tooltip.enchantment_fusion.melee_fortune_stance").withStyle(ChatFormatting.AQUA));
                     } else if (meleeSilkSealTemplate && !legacyMeleeSilkSealCarrier) {
                         lines.add(Component.translatable("tooltip.enchantment_fusion.melee_silk_seal").withStyle(ChatFormatting.AQUA));
+                    } else if (meleeSilkInterceptTemplate && !legacyMeleeSilkInterceptCarrier) {
+                        lines.add(Component.translatable("tooltip.enchantment_fusion.melee_silk_intercept").withStyle(ChatFormatting.AQUA));
                     } else if (meleeFireTemplate && !legacyMeleeFireCarrier) {
                         lines.add(Component.translatable(MeleeFireSkills.attackFirst(pair)
                             ? "tooltip.enchantment_fusion.melee_fire_extract" : "tooltip.enchantment_fusion.melee_fire_follow").withStyle(ChatFormatting.AQUA));
@@ -709,6 +718,9 @@ public final class FusionTooltipRenderer {
             if (legacyMeleeSilkSealCarrier) {
                 lines.add(Component.translatable("tooltip.enchantment_fusion.legacy_melee_silk_carrier").withStyle(ChatFormatting.GOLD));
             }
+            if (legacyMeleeSilkInterceptCarrier) {
+                lines.add(Component.translatable("tooltip.enchantment_fusion.legacy_melee_silk_intercept_carrier").withStyle(ChatFormatting.GOLD));
+            }
             if (legacyMeleeLightningCarrier) {
                 lines.add(Component.translatable("tooltip.enchantment_fusion.legacy_melee_lightning_carrier").withStyle(ChatFormatting.GOLD));
             }
@@ -748,7 +760,8 @@ public final class FusionTooltipRenderer {
                     Component.keybind("key.enchantment_fusion.activate_skill"),
                     Component.keybind("key.enchantment_fusion.cycle_skill")).withStyle(ChatFormatting.GRAY));
             }
-            if (shift && meleeSilkSealTemplate && !legacyMeleeSilkSealCarrier) {
+            if (shift && ((meleeSilkSealTemplate && !legacyMeleeSilkSealCarrier)
+                || (meleeSilkInterceptTemplate && !legacyMeleeSilkInterceptCarrier))) {
                 lines.add(Component.translatable("tooltip.enchantment_fusion.active_skill_keys",
                     Component.keybind("key.enchantment_fusion.activate_skill"),
                     Component.keybind("key.enchantment_fusion.cycle_skill")).withStyle(ChatFormatting.GRAY));
@@ -1008,6 +1021,9 @@ public final class FusionTooltipRenderer {
         if (hostForm == HostForm.MELEE && MeleeSilkSealSkills.matches(pair)) {
             return Component.translatable("tooltip.enchantment_fusion.melee_silk_seal");
         }
+        if (hostForm == HostForm.MELEE && MeleeSilkIntercept.matches(pair)) {
+            return Component.translatable("tooltip.enchantment_fusion.melee_silk_intercept");
+        }
         Optional<SignatureEntry> sigOpt = SignaturePairs.resolve(pair);
         if (sigOpt.isPresent()) {
             return Component.translatable(sigOpt.get().descKey());
@@ -1019,8 +1035,9 @@ public final class FusionTooltipRenderer {
         Component p = formatEnchantmentWithLevel(registries, pair.primaryId(), pair.primaryLevel());
         Component s = formatEnchantmentWithLevel(registries, pair.secondaryId(), pair.secondaryLevel());
         Optional<SignatureEntry> sigOpt = SignaturePairs.resolve(pair);
-        if (MeleeSilkSealSkills.matches(pair) || sigOpt.isPresent()) {
-            String title = MeleeSilkSealSkills.matches(pair) ? "skill.enchantment_fusion.melee_silk_seal" : sigOpt.orElseThrow().titleKey();
+        if (MeleeSilkSealSkills.matches(pair) || MeleeSilkIntercept.matches(pair) || sigOpt.isPresent()) {
+            String title = MeleeSilkSealSkills.matches(pair) ? "skill.enchantment_fusion.melee_silk_seal"
+                : MeleeSilkIntercept.matches(pair) ? "skill.enchantment_fusion.melee_silk_intercept" : sigOpt.orElseThrow().titleKey();
             return Component.translatable("tooltip.enchantment_fusion.pair_signature", Component.translatable(title), p, s);
         }
         return Component.translatable("tooltip.enchantment_fusion.pair_header", p, s);

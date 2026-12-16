@@ -19,10 +19,16 @@ import enchantment_fusion.mechanics.signatures.RangedMendingSkills;
 import enchantment_fusion.mechanics.signatures.RangedSilkSkills;
 import enchantment_fusion.mechanics.signatures.RangedMendingCapture;
 import enchantment_fusion.mechanics.signatures.GrapnelPiercing;
+import enchantment_fusion.mechanics.signatures.MeleeSilkIntercept;
+import enchantment_fusion.mechanics.signatures.SilkHeldArrowAccess;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileDeflection;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -31,6 +37,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -38,10 +45,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Phantom steering, protected collisions and an exact main-arrow damage reservation. */
 @Mixin(AbstractArrow.class)
-public abstract class PhantomArrowMixin {
+public abstract class PhantomArrowMixin implements SilkHeldArrowAccess {
+    @Unique private static final EntityDataAccessor<Boolean> ef$SILK_HELD =
+        SynchedEntityData.defineId(AbstractArrow.class, EntityDataSerializers.BOOLEAN);
+
+    @Inject(method = "defineSynchedData", at = @At("TAIL"))
+    private void ef$defineSilkHeld(SynchedEntityData.Builder builder, CallbackInfo ci) { builder.define(ef$SILK_HELD, false); }
+    @Override public boolean ef$isSilkHeld() { return ((AbstractArrow) (Object) this).getEntityData().get(ef$SILK_HELD); }
+    @Override public void ef$setSilkHeld(boolean value) { ((AbstractArrow) (Object) this).getEntityData().set(ef$SILK_HELD, value); }
+
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
     private void ef$tickPhantom(CallbackInfo ci) {
         AbstractArrow arrow = (AbstractArrow) (Object) this;
+        if (MeleeSilkIntercept.freeze(arrow)) { ci.cancel(); return; }
         EchoPathSkills.sample(arrow);
         ConfirmedArrow.sample(arrow);
         ThermalProjectileSkills.tickArrow(arrow);
@@ -54,11 +70,20 @@ public abstract class PhantomArrowMixin {
         return RangedWaterDrag.inertia(arrow, original.call(arrow));
     }
 
+    @Inject(method = "playerTouch", at = @At("HEAD"), cancellable = true)
+    private void ef$preventHeldPickup(Player player, CallbackInfo ci) {
+        AbstractArrow arrow = (AbstractArrow) (Object) this;
+        if (arrow.level() instanceof ServerLevel && MeleeSilkIntercept.blocksPickup(arrow)) ci.cancel();
+    }
+
     // Vanilla normally excludes players when PvP is disabled. Ghosts must still physically
     // see such protected players and vanish instead of passing through them to another target.
     @Inject(method = "canHitEntity", at = @At("HEAD"), cancellable = true)
     private void ef$seeProtectedEntity(Entity target, CallbackInfoReturnable<Boolean> cir) {
         AbstractArrow arrow = (AbstractArrow) (Object) this;
+        if (arrow.level() instanceof ServerLevel && MeleeSilkIntercept.reflected(arrow) && !MeleeSilkIntercept.mayHit(arrow, target)) {
+            cir.setReturnValue(false); return;
+        }
         if (arrow.level() instanceof ServerLevel && PhantomVolley.isGhost(arrow) && target != arrow.getOwner()
             && target.isAlive() && target.canBeHitByProjectile() && PhantomVolley.protectedCollision(arrow, target)) {
             cir.setReturnValue(true);

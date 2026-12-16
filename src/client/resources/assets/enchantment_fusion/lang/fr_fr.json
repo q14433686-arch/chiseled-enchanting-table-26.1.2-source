@@ -1227,5 +1227,11 @@
   "message.enchantment_fusion.thunder_rail_marked": "Deux ancres posées ; réutilisez Impulsion.",
   "skill.enchantment_fusion.thunder_anchor": "Ruée vers l’ancre électrique",
   "tooltip.enchantment_fusion.thunder_anchor": "Canalisation ▷ Impulsion : un vrai trident lancé qui blesse un ennemi admissible laisse une ancre pendant 10 secondes. Récupérez ce même trident, puis chargez-le accroupi dans l’eau ou sous la pluie pour foncer vers une ancre dégagée à 24 blocs ou moins. Seule une arrivée réelle électrocute les ennemis admissibles proches. La canalisation normale exige un orage et affecte les entités ; son éclair dans cette fusion ne place pas de blocs de feu.",
-  "message.enchantment_fusion.thunder_anchor_ready": "Ancre électrique prête ; utilisez le trident récupéré accroupi dans l’eau ou sous la pluie."
+  "message.enchantment_fusion.thunder_anchor_ready": "Ancre électrique prête ; utilisez le trident récupéré accroupi dans l’eau ou sous la pluie.",
+  "skill.enchantment_fusion.melee_silk_intercept": "Capture délicate",
+  "tooltip.enchantment_fusion.melee_silk_intercept": "Un coup chargé dans le vide capture pendant 3 secondes au plus une véritable flèche ennemie normale, à effet ou spectrale à 3,5 blocs, sans changer ses propriétés. Activez pour la renvoyer vers la visée, ou accroupi pour reprendre sa trajectoire initiale. Seuls les ennemis admissibles sont touchés ; aucune munition n’est copiée.",
+  "message.enchantment_fusion.melee_silk_held": "Flèche capturée. Visez et activez ; accroupi, reprenez sa trajectoire.",
+  "message.enchantment_fusion.melee_silk_released": "Flèche d’origine renvoyée.",
+  "message.enchantment_fusion.melee_silk_cancelled": "Trajectoire initiale rétablie.",
+  "tooltip.enchantment_fusion.legacy_melee_silk_intercept_carrier": "Un ancien support incompatible garde son effet ; la capture exige une épée, une hache, une lance ou une masse."
 }

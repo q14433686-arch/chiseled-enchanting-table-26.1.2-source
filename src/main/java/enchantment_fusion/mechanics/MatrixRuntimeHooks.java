@@ -51,6 +51,7 @@ import enchantment_fusion.mechanics.signatures.MeleeWorkSkills;
 import enchantment_fusion.mechanics.signatures.MeleeMendingSkills;
 import enchantment_fusion.mechanics.signatures.MeleeFortuneSkills;
 import enchantment_fusion.mechanics.signatures.MeleeSilkSealSkills;
+import enchantment_fusion.mechanics.signatures.MeleeSilkIntercept;
 import enchantment_fusion.mechanics.signatures.MeleeFireSkills;
 import enchantment_fusion.mechanics.signatures.MeleeFrostSkills;
 import enchantment_fusion.mechanics.signatures.MeleeLightningSkills;
@@ -158,6 +159,7 @@ public final class MatrixRuntimeHooks {
             MeleeMendingSkills.clearServer();
             MeleeFortuneSkills.clearServer();
             MeleeSilkSealSkills.clearServer();
+            MeleeSilkIntercept.clearServer();
             MeleeFireSkills.clearServer();
             MeleeFrostSkills.clearServer();
             MeleeLightningSkills.clearServer();
@@ -174,6 +176,7 @@ public final class MatrixRuntimeHooks {
             if (entity instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow arrow) ConfirmedArrow.sample(arrow);
         });
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+            if (entity instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow arrow) MeleeSilkIntercept.unloaded(arrow);
             AmberSealSkill.onEntityUnload(entity);
             HeavyCrushSkill.onUnload(entity);
             PiercingChainSkills.onUnload(entity);
@@ -245,6 +248,7 @@ public final class MatrixRuntimeHooks {
             MeleeMendingSkills.clearPlayer(pid);
             MeleeFortuneSkills.clearPlayer(pid);
             MeleeSilkSealSkills.clearPlayer(pid);
+            MeleeSilkIntercept.clearPlayer(pid);
             MeleeFireSkills.clearPlayer(pid);
             MeleeFrostSkills.clearPlayer(pid);
             MeleeLightningSkills.clearPlayer(pid);
@@ -487,6 +491,7 @@ public final class MatrixRuntimeHooks {
                 MeleeMendingSkills.clearPlayer(deadPlayer.getUUID());
                 MeleeFortuneSkills.clearPlayer(deadPlayer.getUUID());
                 MeleeSilkSealSkills.clearPlayer(deadPlayer.getUUID());
+                MeleeSilkIntercept.clearPlayer(deadPlayer.getUUID());
                 MeleeFireSkills.clearPlayer(deadPlayer.getUUID());
                 MeleeFrostSkills.clearPlayer(deadPlayer.getUUID());
                 MeleeLightningSkills.clearPlayer(deadPlayer.getUUID());
@@ -541,6 +546,7 @@ public final class MatrixRuntimeHooks {
             MeleeMendingSkills.tickServer(server);
             MeleeFortuneSkills.tickServer(server);
             MeleeSilkSealSkills.tickServer(server);
+            MeleeSilkIntercept.tickServer(server);
             MeleeFireSkills.tickServer(server);
             MeleeFrostSkills.tickServer(server);
             MeleeLightningSkills.tickServer(server);

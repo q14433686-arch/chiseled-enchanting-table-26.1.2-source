@@ -1,0 +1,71 @@
+"""Source-contract checks; not Minecraft execution or proof of networking/Mixin order."""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def source(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+class SilkInterceptScopeTest(unittest.TestCase):
+    def test_request_is_bound_to_an_actual_main_hand_swing_or_native_spear_attack(self):
+        skill = source("src/main/java/enchantment_fusion/mechanics/signatures/MeleeSilkIntercept.java")
+        for fragment in ("REQUEST_TICKS = 2L", "request.owner() == owner", "owner.getMainHandItem() == request.weapon()",
+                         "request.pair().equals(selected(request.weapon()))", "fullSwing(owner, request.weapon())",
+                         "request.weapon().get(DataComponents.PIERCING_WEAPON) != behavior", "if (swing == null || !completed) return;"):
+            self.assertIn(fragment, skill)
+        request = skill[skill.index("public static boolean requestAirAttack"):skill.index("public static void onSwing")]
+        self.assertNotIn("catchArrow(", request)
+        self.assertIn("REQUESTS.size() >= LIMIT) return false", request)
+        self.assertIn("MeleeSilkIntercept.onSwing(player, packet.getHand())",
+                      source("src/main/java/enchantment_fusion/mixin/ServerSwingWindCoreMixin.java"))
+        spear = source("src/main/java/enchantment_fusion/mixin/PiercingWeaponGrapnelMixin.java")
+        self.assertIn("MeleeSilkIntercept.beginSpear", spear)
+        self.assertIn("MeleeSilkIntercept.endSpear(silk, completed)", spear)
+        client = source("src/client/java/enchantment_fusion/mixin/ClientSoulBladeInputMixin.java")
+        self.assertIn("MultiPlayerGameMode;piercingAttack", client)
+        self.assertIn("client.hitResult.getType() != HitResult.Type.MISS", client)
+        self.assertEqual(2, client.count("ef$ensureHasSentCarriedItem()"))
+        self.assertIn('@Invoker("ensureHasSentCarriedItem")',
+                      source("src/client/java/enchantment_fusion/mixin/ClientGameModeAccessor.java"))
+
+    def test_identity_persistence_and_guard_are_scoped_to_real_arrows(self):
+        skill = source("src/main/java/enchantment_fusion/mechanics/signatures/MeleeSilkIntercept.java")
+        for fragment in ("new IdentityHashMap<>()", "arrow.getClass() == Arrow.class", "arrow.getClass() == SpectralArrow.class",
+                         "!PhantomVolley.isGhost(arrow)", "arrow.getOwner() == held.shooter", "sameContents(held)",
+                         "VirtualCombatSight.clear", "GrapnelPositionTargets.allowedOrigin", "arrow.pickup == held.pickupRule",
+                         "held.arrow.deflect(directed, owner", "MeleeAttackThemes.eligible(owner, living, primary)",
+                         "velocityForSave(Entity entity, Vec3 original)", "HOLDS.remove(held.owner, held)"):
+            self.assertIn(fragment, skill)
+        self.assertNotIn("new Arrow(", skill)
+        self.assertNotIn("new SpectralArrow(", skill)
+        self.assertNotIn("addFreshEntity(", skill)
+        self.assertNotIn("setBlock", skill)
+        arrow = source("src/main/java/enchantment_fusion/mixin/PhantomArrowMixin.java")
+        self.assertIn("SynchedEntityData.defineId(AbstractArrow.class, EntityDataSerializers.BOOLEAN)", arrow)
+        self.assertIn("MeleeSilkIntercept.freeze(arrow)", arrow)
+        self.assertIn("MeleeSilkIntercept.blocksPickup(arrow)", arrow)
+        self.assertIn("MeleeSilkIntercept.mayHit(arrow, target)", arrow)
+        persistence = source("src/main/java/enchantment_fusion/mixin/EntityAmberPersistenceMixin.java")
+        self.assertIn("MeleeSilkIntercept.velocityForSave(entity, original.call(entity))", persistence)
+
+    def test_lifecycle_priority_and_probe_wiring(self):
+        skill = source("src/main/java/enchantment_fusion/mechanics/signatures/MeleeSilkIntercept.java")
+        self.assertIn("SignatureCatalog.resolve(pair).isEmpty()", skill)
+        runtime = source("src/main/java/enchantment_fusion/mechanics/MatrixRuntimeHooks.java")
+        for fragment in ("MeleeSilkIntercept.clearServer()", "MeleeSilkIntercept.clearPlayer(pid)",
+                         "MeleeSilkIntercept.clearPlayer(deadPlayer.getUUID())", "MeleeSilkIntercept.unloaded(arrow)",
+                         "MeleeSilkIntercept.tickServer(server)"):
+            self.assertIn(fragment, runtime)
+        self.assertIn("MeleeSilkIntercept.applies(pair, hostStack)",
+                      source("src/main/java/enchantment_fusion/mechanics/MatrixEffectExecutor.java"))
+        probe = source("src/clientSmoke/java/enchantment_fusion/smoke/MeleeSilkInterceptProbe.java")
+        for fragment in ("new ServerboundSwingPacket(hand)", "behavior.attack(player, EquipmentSlot.MAINHAND)",
+                         "original.saveWithoutId(saved)", "AbstractArrow.Pickup.CREATIVE_ONLY", "MeleeSilkIntercept.mayHit"):
+            self.assertIn(fragment, probe)
+
+
+if __name__ == "__main__":
+    unittest.main()

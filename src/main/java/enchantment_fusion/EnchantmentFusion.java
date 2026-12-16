@@ -34,6 +34,7 @@ import enchantment_fusion.mechanics.signatures.MeleeWorkSkills;
 import enchantment_fusion.mechanics.signatures.MeleeMendingSkills;
 import enchantment_fusion.mechanics.signatures.MeleeFortuneSkills;
 import enchantment_fusion.mechanics.signatures.MeleeSilkSealSkills;
+import enchantment_fusion.mechanics.signatures.MeleeSilkIntercept;
 import enchantment_fusion.mechanics.signatures.MeleeFireSkills;
 import enchantment_fusion.mechanics.signatures.MeleeFrostSkills;
 import enchantment_fusion.mechanics.signatures.MeleeLightningSkills;
@@ -92,6 +93,7 @@ public final class EnchantmentFusion implements ModInitializer {
         MeleeMendingSkills.init();
         MeleeFortuneSkills.init();
         MeleeSilkSealSkills.init();
+        MeleeSilkIntercept.init();
         MeleeFireSkills.init();
         MeleeFrostSkills.init();
         MeleeLightningSkills.init();

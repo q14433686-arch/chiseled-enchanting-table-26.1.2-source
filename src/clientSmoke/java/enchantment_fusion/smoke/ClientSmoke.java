@@ -735,6 +735,9 @@ public final class ClientSmoke implements ClientModInitializer {
         acceptance.run("44.4-aqua-smite", () -> MeleeWorkProbe.exercise(sp, tablePos.above(180).east(12), "minecraft:smite", true, true));
         acceptance.run("44.4-bane-aqua", () -> MeleeWorkProbe.exercise(sp, tablePos.above(180).east(12), "minecraft:bane_of_arthropods", true, false));
         acceptance.run("44.4-aqua-bane", () -> MeleeWorkProbe.exercise(sp, tablePos.above(180).east(12), "minecraft:bane_of_arthropods", true, true));
+        acceptance.run("33.4-sharp-silk", () -> MeleeSilkInterceptProbe.exercise(sp, tablePos.above(180).east(12), "minecraft:sharpness"));
+        acceptance.run("44.1-smite-silk", () -> MeleeSilkInterceptProbe.exercise(sp, tablePos.above(180).east(12), "minecraft:smite"));
+        acceptance.run("44.1-bane-silk", () -> MeleeSilkInterceptProbe.exercise(sp, tablePos.above(180).east(12), "minecraft:bane_of_arthropods"));
         acceptance.run("33.4-silk-sharp", () -> MeleeSilkSealProbe.exercise(sp, tablePos.above(180).east(12), "minecraft:sharpness"));
         acceptance.run("44.1-silk-smite", () -> MeleeSilkSealProbe.exercise(sp, tablePos.above(180).east(12), "minecraft:smite"));
         acceptance.run("44.1-silk-bane", () -> MeleeSilkSealProbe.exercise(sp, tablePos.above(180).east(12), "minecraft:bane_of_arthropods"));

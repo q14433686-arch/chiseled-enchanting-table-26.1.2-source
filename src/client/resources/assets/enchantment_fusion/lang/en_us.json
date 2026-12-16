@@ -1227,5 +1227,11 @@
   "message.enchantment_fusion.thunder_rail_marked": "Two thunder anchors set; use Riptide again.",
   "skill.enchantment_fusion.thunder_anchor": "Thunder Anchor Dash",
   "tooltip.enchantment_fusion.thunder_anchor": "Channeling ▷ Riptide: a real thrown trident that damages an eligible enemy leaves an anchor for 10 seconds. Recover that same trident, then crouch-charge and release in water or rain to dash toward a clear anchor within 24 blocks. A real arrival shocks nearby eligible enemies. Native Channeling keeps its thunderstorm conditions and can affect entities; its selected lightning does not place fire blocks.",
-  "message.enchantment_fusion.thunder_anchor_ready": "Thunder anchor ready; crouch-use the recovered trident in water or rain."
+  "message.enchantment_fusion.thunder_anchor_ready": "Thunder anchor ready; crouch-use the recovered trident in water or rain.",
+  "skill.enchantment_fusion.melee_silk_intercept": "Silk Projectile Catch",
+  "tooltip.enchantment_fusion.melee_silk_intercept": "A fully charged air swing can catch one real hostile normal, tipped or spectral arrow within 3.5 blocks, preserving it for up to 3 seconds. Activate to reflect it along your aim, or crouch-activate to restore its original flight. Only eligible enemies can be hit; no ammunition is copied.",
+  "message.enchantment_fusion.melee_silk_held": "Arrow caught. Aim and activate; crouch-activate to return it.",
+  "message.enchantment_fusion.melee_silk_released": "Arrow reflected.",
+  "message.enchantment_fusion.melee_silk_cancelled": "Original arrow flight restored.",
+  "tooltip.enchantment_fusion.legacy_melee_silk_intercept_carrier": "Legacy incompatible carrier: its original effect remains; the new projectile catch requires a sword, axe, spear or mace."
 }

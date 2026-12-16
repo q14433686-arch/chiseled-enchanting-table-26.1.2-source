@@ -1227,5 +1227,11 @@
   "message.enchantment_fusion.thunder_rail_marked": "Zwei Donneranker gesetzt; Sog erneut einsetzen.",
   "skill.enchantment_fusion.thunder_anchor": "Blitzanker-Stoß",
   "tooltip.enchantment_fusion.thunder_anchor": "Entladung ▷ Sog: Trifft der tatsächlich geworfene Dreizack einen zulässigen Gegner und verursacht Schaden, bleibt 10 Sekunden ein Anker. Hebe denselben Dreizack auf und lade ihn schleichend in Wasser oder Regen, um zu einem freien Anker innerhalb von 24 Blöcken zu stoßen. Erst die tatsächliche Ankunft schockt zulässige Gegner. Normale Entladung benötigt Gewitter und wirkt auf Wesen; ihr Blitz dieser Fusion setzt keine Feuerblöcke.",
-  "message.enchantment_fusion.thunder_anchor_ready": "Blitzanker bereit; den aufgehobenen Dreizack in Wasser oder Regen schleichend benutzen."
+  "message.enchantment_fusion.thunder_anchor_ready": "Blitzanker bereit; den aufgehobenen Dreizack in Wasser oder Regen schleichend benutzen.",
+  "skill.enchantment_fusion.melee_silk_intercept": "Behutsamer Pfeilfang",
+  "tooltip.enchantment_fusion.melee_silk_intercept": "Ein voll aufgeladener Schlag ins Leere fängt innerhalb von 3,5 Blöcken einen echten feindlichen normalen, getränkten oder Spektralpfeil für bis zu 3 Sekunden und bewahrt seine Eigenschaften. Aktivieren lenkt ihn in Blickrichtung; geducktes Aktivieren setzt den ursprünglichen Flug fort. Nur zulässige Gegner werden getroffen; Munition wird nicht kopiert.",
+  "message.enchantment_fusion.melee_silk_held": "Pfeil gefangen. Zielen und aktivieren; geduckt aktivieren setzt den Flug fort.",
+  "message.enchantment_fusion.melee_silk_released": "Originalpfeil zurückgelenkt.",
+  "message.enchantment_fusion.melee_silk_cancelled": "Ursprünglicher Pfeilflug fortgesetzt.",
+  "tooltip.enchantment_fusion.legacy_melee_silk_intercept_carrier": "Ein alter ungeeigneter Träger behält seinen Effekt; der neue Pfeilfang benötigt Schwert, Axt, Speer oder Streitkolben."
 }

@@ -48,6 +48,7 @@ import enchantment_fusion.mechanics.signatures.MeleeWorkSkills;
 import enchantment_fusion.mechanics.signatures.MeleeMendingSkills;
 import enchantment_fusion.mechanics.signatures.MeleeFortuneSkills;
 import enchantment_fusion.mechanics.signatures.MeleeSilkSealSkills;
+import enchantment_fusion.mechanics.signatures.MeleeSilkIntercept;
 import enchantment_fusion.mechanics.signatures.MeleeFireSkills;
 import enchantment_fusion.mechanics.signatures.MeleeFrostSkills;
 import enchantment_fusion.mechanics.signatures.MeleeLightningSkills;
@@ -366,7 +367,7 @@ public final class MatrixEffectExecutor {
             boolean redesignedMeleeWork = MeleeWorkSkills.applies(pair, hostStack);
             boolean redesignedMeleeMending = MeleeMendingSkills.applies(pair, hostStack);
             boolean redesignedMeleeFortune = MeleeFortuneSkills.applies(pair, hostStack);
-            boolean redesignedMeleeSilkSeal = MeleeSilkSealSkills.applies(pair, hostStack);
+            boolean redesignedMeleeSilkSeal = MeleeSilkSealSkills.applies(pair, hostStack) || MeleeSilkIntercept.applies(pair, hostStack);
             boolean redesignedMeleeFire = MeleeFireSkills.applies(pair, hostStack);
             boolean redesignedMeleeFrost = MeleeFrostSkills.applies(pair, hostStack);
             boolean redesignedMeleeLightning = MeleeLightningSkills.applies(pair, hostStack);

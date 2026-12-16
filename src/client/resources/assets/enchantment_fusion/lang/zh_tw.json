@@ -1227,5 +1227,11 @@
   "message.enchantment_fusion.thunder_rail_marked": "雙錨已就位，再次使用激流釋放雷軌。",
   "skill.enchantment_fusion.thunder_anchor": "雷錨突進",
   "tooltip.enchantment_fusion.thunder_anchor": "引雷 ▷ 激流：普通投出三叉戟並擊傷合格敵人後，留下10秒雷錨。撿回同一支三叉戟，在水中或雨中潛行蓄力釋放，即可朝24格內無遮擋的雷錨突進；實際抵達時電擊附近合格敵人。原版引雷仍需雷暴，真實閃電仍影響實體；此方向閃電不放置火方塊。",
-  "message.enchantment_fusion.thunder_anchor_ready": "雷錨已就緒；在水中或雨中潛行使用撿回的三叉戟。"
+  "message.enchantment_fusion.thunder_anchor_ready": "雷錨已就緒；在水中或雨中潛行使用撿回的三叉戟。",
+  "skill.enchantment_fusion.melee_silk_intercept": "切彈保形",
+  "tooltip.enchantment_fusion.melee_silk_intercept": "滿蓄揮空可在 3.5 格內截住一支真實敵方普通箭、藥水箭或光靈箭，保留原有屬性最多 3 秒。按技能鍵朝視線反發；潛行時按鍵恢復原彈道。只會命中合格敵人，不複製彈藥。",
+  "message.enchantment_fusion.melee_silk_held": "已截住箭；瞄準後按技能鍵，潛行按鍵恢復原彈道。",
+  "message.enchantment_fusion.melee_silk_released": "已反發原箭。",
+  "message.enchantment_fusion.melee_silk_cancelled": "已恢復原箭彈道。",
+  "tooltip.enchantment_fusion.legacy_melee_silk_intercept_carrier": "舊的不適用載體保留原有效果；新截彈需要劍、斧、長矛或重錘。"
 }

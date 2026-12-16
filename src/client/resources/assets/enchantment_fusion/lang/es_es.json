@@ -1227,5 +1227,11 @@
   "message.enchantment_fusion.thunder_rail_marked": "Dos anclas colocadas; vuelve a usar Propulsión acuática.",
   "skill.enchantment_fusion.thunder_anchor": "Embestida al ancla eléctrica",
   "tooltip.enchantment_fusion.thunder_anchor": "Conductividad ▷ Propulsión acuática: si el tridente realmente lanzado daña a un enemigo válido, deja un ancla durante 10 segundos. Recupera ese mismo tridente y cárgalo agachado en agua o lluvia para impulsarte hacia un ancla despejada a 24 bloques o menos. Solo al llegar de verdad electrocuta a enemigos válidos cercanos. La conductividad normal requiere tormenta y afecta a entidades; el rayo de esta fusión no coloca bloques de fuego.",
-  "message.enchantment_fusion.thunder_anchor_ready": "Ancla eléctrica lista; usa agachado el tridente recuperado en agua o lluvia."
+  "message.enchantment_fusion.thunder_anchor_ready": "Ancla eléctrica lista; usa agachado el tridente recuperado en agua o lluvia.",
+  "skill.enchantment_fusion.melee_silk_intercept": "Intercepción cuidadosa",
+  "tooltip.enchantment_fusion.melee_silk_intercept": "Un golpe al aire totalmente cargado atrapa hasta 3 segundos una flecha enemiga real normal, con efecto o espectral a 3,5 bloques o menos y conserva sus atributos. Activa para reflejarla hacia la mira; activa agachado para devolverla a su trayectoria. Solo golpea enemigos válidos; no duplica munición.",
+  "message.enchantment_fusion.melee_silk_held": "Flecha atrapada. Apunta y activa; agachado, restaura su trayectoria.",
+  "message.enchantment_fusion.melee_silk_released": "Flecha original reflejada.",
+  "message.enchantment_fusion.melee_silk_cancelled": "Trayectoria original restaurada.",
+  "tooltip.enchantment_fusion.legacy_melee_silk_intercept_carrier": "El objeto antiguo incompatible conserva su efecto; la nueva intercepción requiere espada, hacha, lanza o maza."
 }

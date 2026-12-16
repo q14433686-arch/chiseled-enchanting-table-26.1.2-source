@@ -74,6 +74,7 @@
     "VibrationSoulStepMixin"
   ],
   "client": [
+    "ClientGameModeAccessor",
     "ClientSoulBladeInputMixin",
     "ClientBowAimVisualMixin",
     "CetCleanseListPopulateMixin",
