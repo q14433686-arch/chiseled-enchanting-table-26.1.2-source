@@ -40,7 +40,8 @@ public final class RangedPrimary {
         return !Boolean.TRUE.equals(REPLAY.get()) && weapon != null && !weapon.isEmpty()
             && source.getDirectEntity() instanceof AbstractArrow arrow && arrow.level() == level
             && arrow.getOwner() instanceof ServerPlayer owner && source.getEntity() == owner
-            && !PhantomVolley.isGhost(arrow) && !MatrixEffectExecutor.isExecuting();
+            && !PhantomVolley.isGhost(arrow) && !MeleeSilkIntercept.isolateLauncherEffects(arrow)
+            && !MatrixEffectExecutor.isExecuting();
     }
     public static float damage(ServerLevel level, ItemStack weapon, Entity victim, DamageSource source, float value) {
         if (!valid(level, weapon, source)) return value;
@@ -53,6 +54,8 @@ public final class RangedPrimary {
         return Float.isFinite(result.floatValue()) ? result.floatValue() : value;
     }
     public static float knockback(ServerLevel level, ItemStack weapon, Entity victim, DamageSource source, float value) {
+        // Do not fall through to the legacy non-player replay after a reflected ownership change.
+        if (MeleeSilkIntercept.isolateLauncherEffects(source.getDirectEntity())) return value;
         int rank;
         if (valid(level, weapon, source)) rank = level(weapon, RangedWearSkills.PUNCH);
         else {
@@ -73,7 +76,7 @@ public final class RangedPrimary {
     public static void spawned(Projectile projectile) {
         if (Boolean.TRUE.equals(REPLAY.get()) || !(projectile instanceof AbstractArrow arrow)
             || !(arrow.level() instanceof ServerLevel level) || !(arrow.getOwner() instanceof ServerPlayer owner)
-            || PhantomVolley.isGhost(arrow)) return;
+            || PhantomVolley.isGhost(arrow) || MeleeSilkIntercept.isolateLauncherEffects(arrow)) return;
         ItemStack weapon = arrow.getWeaponItem(); int rank = level(weapon, RangedWearSkills.FLAME);
         Holder<Enchantment> flame = rank > 0 && weapon != null ? missing(level, weapon, RangedWearSkills.FLAME) : null;
         if (flame == null) return;

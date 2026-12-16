@@ -620,6 +620,7 @@ public final class MatrixRuntimeHooks {
                         Projectile.class,
                         player.getBoundingBox().inflate(72.0D),
                         p -> p.isAlive() && p.getOwner() == player && p.getType() != EntityType.FISHING_BOBBER && p.tickCount <= 180
+                            && !MeleeSilkIntercept.isolateLauncherEffects(p)
                     )) {
                         ItemStack weapon = proj.getWeaponItem();
                         if ((weapon == null || weapon.isEmpty()) && proj instanceof ProjectileLaunchWeaponAccess acc) {

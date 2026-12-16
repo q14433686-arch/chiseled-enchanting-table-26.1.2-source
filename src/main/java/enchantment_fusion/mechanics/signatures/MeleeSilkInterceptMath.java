@@ -1,5 +1,6 @@
 package enchantment_fusion.mechanics.signatures;
 
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -27,5 +28,11 @@ public final class MeleeSilkInterceptMath {
         if (!Double.isFinite(direction) || direction < 1.0E-8D || !Double.isFinite(speed)
             || speed < 0.2D || speed > MAX_SPEED) return null;
         return look.normalize().scale(speed);
+    }
+    /** Keep the stricter vanilla rule if another hook changes pickup during our deflection. */
+    public static AbstractArrow.Pickup restrictivePickup(AbstractArrow.Pickup before, AbstractArrow.Pickup after) {
+        if (before == AbstractArrow.Pickup.DISALLOWED
+            || before == AbstractArrow.Pickup.CREATIVE_ONLY && after == AbstractArrow.Pickup.ALLOWED) return before;
+        return after;
     }
 }

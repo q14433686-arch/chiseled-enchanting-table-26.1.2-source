@@ -2,14 +2,20 @@ package enchantment_fusion.smoke;
 
 import static enchantment_fusion.smoke.SharedMeleeFixture.require;
 
+import enchantment_fusion.mechanics.signatures.HeavyCrushMath;
+import enchantment_fusion.mechanics.signatures.HeavyCrushSkill;
 import enchantment_fusion.mechanics.signatures.MeleeAttackThemes;
 import enchantment_fusion.mechanics.signatures.MeleeSilkIntercept;
 import enchantment_fusion.mechanics.signatures.MeleeSilkSealSkills;
 import enchantment_fusion.mechanics.signatures.PhantomVolley;
+import enchantment_fusion.mechanics.signatures.RangedPrimary;
+import enchantment_fusion.mechanics.signatures.RangedWearSkills;
 import enchantment_fusion.mechanics.signatures.SilkHeldArrowAccess;
 import enchantment_fusion.mixin.AbstractArrowAccessor;
 import enchantment_fusion.mixin.LivingEntityAttackChargeAccessor;
+import enchantment_fusion.model.FusedEnchantmentList;
 import enchantment_fusion.model.FusedPair;
+import enchantment_fusion.registry.FusionDataComponents;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -22,6 +28,7 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -148,6 +155,62 @@ final class MeleeSilkInterceptProbe {
                 "A regular arrow retains the same owner, item, pickup and flight");
             basic.discard();
 
+            // Simulate a save/unload/load of an existing ordinary arrow, never two entities
+            // with the same UUID in the level. This is in-memory, not a disk/restart test.
+            ItemStack otherLauncher = new ItemStack(Items.CROSSBOW);
+            otherLauncher.set(FusionDataComponents.FUSED_PAIRS, new FusedEnchantmentList(List.of(
+                FusedPair.clean(RangedWearSkills.POWER, 3, RangedWearSkills.UNBREAKING, 2),
+                FusedPair.clean(HeavyCrushMath.DENSITY, 2, HeavyCrushMath.BREACH, 2))));
+            Arrow toUnload = new Arrow(level, shooter, new ItemStack(Items.ARROW), otherLauncher);
+            toUnload.pickup = AbstractArrow.Pickup.ALLOWED; place(player, toUnload, created);
+            charge(player, true); request(player); swing(player, InteractionHand.MAIN_HAND);
+            require(held(toUnload) && MeleeSilkIntercept.isolateLauncherEffects(toUnload), "The held original is not a new launch");
+            TagValueOutput snapshot = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+            toUnload.saveWithoutId(snapshot); var oldId = toUnload.getUUID();
+            toUnload.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+            require(level.getEntity(oldId) == null, "Remove the old UUID before loading a replacement entity");
+            Arrow loaded = new Arrow(EntityType.ARROW, level);
+            loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), snapshot.buildResult()));
+            require(level.addFreshEntity(loaded), "The saved UUID can re-enter the level after unload"); created.add(loaded);
+            require(loaded.getUUID().equals(oldId) && level.getEntity(oldId) == loaded && !held(loaded)
+                && loaded.getOwner() == shooter && loaded.pickup == AbstractArrow.Pickup.ALLOWED
+                && loaded.getDeltaMovement().distanceToSqr(incoming) < 1.0E-8D
+                && ItemStack.matches(loaded.getWeaponItem(), otherLauncher) && !MeleeSilkIntercept.isolateLauncherEffects(loaded),
+                "Loaded ordinary arrow resumes its saved real flight, owner, launcher and pickup policy");
+            charge(player, true); request(player); swing(player, InteractionHand.MAIN_HAND);
+            require(held(loaded) && MeleeSilkIntercept.activate(player) && loaded.getOwner() == player
+                && loaded.pickup == AbstractArrow.Pickup.ALLOWED && MeleeSilkIntercept.isolateLauncherEffects(loaded),
+                "The loaded original can be reflected without changing its allowed pickup policy");
+            Arrow baseline = new Arrow(level, player, new ItemStack(Items.ARROW), otherLauncher);
+            var ordinarySource = level.damageSources().arrow(baseline, player);
+            var reflectedSource = level.damageSources().arrow(loaded, player);
+            require(RangedPrimary.damage(level, baseline.getWeaponItem(), target, ordinarySource, 4.0F) > 4.0F
+                && RangedPrimary.damage(level, loaded.getWeaponItem(), target, reflectedSource, 4.0F) == 4.0F,
+                "A normal shot projects its missing Power, but reflection does not claim another launcher's fusion");
+            require(HeavyCrushSkill.armorEffect(level, baseline.getWeaponItem(), target, ordinarySource, 1.0F) < 1.0F
+                && HeavyCrushSkill.armorEffect(level, loaded.getWeaponItem(), target, reflectedSource, 1.0F) == 1.0F,
+                "Reflected ownership does not enable the foreign launcher's armor-pressure replay");
+            require(HeavyCrushSkill.beginProjectile(baseline, target, ordinarySource) != null
+                && HeavyCrushSkill.beginProjectile(loaded, target, reflectedSource) == null,
+                "Heavy Crush likewise remains available for the original shot but not for a new owner");
+            player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.ARROW));
+            loaded.setNoPhysics(true); loaded.playerTouch(player);
+            require(loaded.isRemoved() && player.getOffhandItem().getCount() == 2,
+                "An allowed reflected arrow remains exactly one normally pickable arrow");
+            player.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+
+            Arrow creativeOnly = new Arrow(level, shooter, new ItemStack(Items.ARROW), null);
+            creativeOnly.pickup = AbstractArrow.Pickup.CREATIVE_ONLY; place(player, creativeOnly, created);
+            charge(player, true); request(player); swing(player, InteractionHand.MAIN_HAND);
+            require(held(creativeOnly) && MeleeSilkIntercept.activate(player) && creativeOnly.getOwner() == player
+                && creativeOnly.pickup == AbstractArrow.Pickup.CREATIVE_ONLY,
+                "Reflection also retains the vanilla creative-only pickup policy");
+            player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.ARROW));
+            creativeOnly.setNoPhysics(true); creativeOnly.playerTouch(player);
+            require(creativeOnly.isAlive() && player.getOffhandItem().getCount() == 1,
+                "A creative-only reflected arrow cannot be collected in survival");
+            creativeOnly.discard(); player.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+
             Arrow altered = arrow(player, shooter, created); charge(player, true); request(player); swing(player, InteractionHand.MAIN_HAND);
             require(held(altered), "An externally altered arrow starts as a legitimate hold");
             Vec3 external = new Vec3(0.25D, 0.5D, 0.75D); altered.setDeltaMovement(external);
@@ -212,10 +275,15 @@ final class MeleeSilkInterceptProbe {
             target.setPos(player.getX() + 5, player.getY(), player.getZ() - 3);
 
             ItemStack spear = f.equip(Items.DIAMOND_SPEAR, pair); Arrow spearArrow = arrow(player, shooter, created);
-            charge(player, true); request(player);
             var behavior = spear.get(DataComponents.PIERCING_WEAPON); require(behavior != null, "The real spear must have its native attack");
-            behavior.attack(player, EquipmentSlot.MAINHAND);
-            require(held(spearArrow), "The native charged spear attack, not an ordinary miss branch, can catch an arrow");
+            target.setPos(player.getX() + 2.6D, player.getY() + (MeleeAttackThemes.BANE.equals(attack) ? 0.9D : 0), player.getZ());
+            target.invulnerableTime = 0; health = target.getHealth();
+            charge(player, true); request(player); behavior.attack(player, EquipmentSlot.MAINHAND);
+            require(target.getHealth() < health && !held(spearArrow),
+                "A server spear collision is not an air swing, even when the client requested one");
+            target.setPos(player.getX() + 5, player.getY(), player.getZ() - 3); target.setDeltaMovement(Vec3.ZERO);
+            charge(player, true); request(player); behavior.attack(player, EquipmentSlot.MAINHAND);
+            require(held(spearArrow), "The native charged spear miss, not an ordinary swing, can catch an arrow");
             MeleeSilkIntercept.unloaded(spearArrow);
             require(!held(spearArrow) && spearArrow.getOwner() == shooter && spearArrow.getDeltaMovement().x < 0,
                 "Unload cleanup must restore the original projectile flight");

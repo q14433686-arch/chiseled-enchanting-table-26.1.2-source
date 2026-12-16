@@ -47,12 +47,19 @@ public final class MeleeSilkIntercept {
     private static final Map<UUID, Held> HOLDS = new HashMap<>();
     private static final Map<AbstractArrow, Held> ARROWS = new IdentityHashMap<>();
     private static final Map<UUID, Request> REQUESTS = new HashMap<>();
+    private static final ThreadLocal<SpearSwing> SPEAR = new ThreadLocal<>();
 
     private record Request(ServerPlayer owner, ServerLevel level, ItemStack weapon, FusedPair pair,
                            long tick, boolean spear) {}
     public static final class SpearSwing {
-        private final Request request;
-        private SpearSwing(Request request) { this.request = request; }
+        private final @Nullable SpearSwing previous;
+        private final LivingEntity attacker;
+        private final EquipmentSlot slot;
+        private final @Nullable Request request;
+        private boolean collision, ambiguous;
+        private SpearSwing(@Nullable SpearSwing previous, LivingEntity attacker, EquipmentSlot slot, @Nullable Request request) {
+            this.previous = previous; this.attacker = attacker; this.slot = slot; this.request = request;
+        }
     }
     private static final class Held {
         final UUID owner; final ServerLevel level; final ItemStack weapon; final FusedPair pair;
@@ -152,16 +159,32 @@ public final class MeleeSilkIntercept {
         if (!fullSwing(owner, request.weapon()) || !catchArrow(owner, request)) SoulBladeSkills.onAirAttack(owner);
     }
     /** Spear stabs reset charge during PiercingWeapon.attack, so validate it before the real attack. */
-    public static @Nullable SpearSwing beginSpear(LivingEntity attacker, EquipmentSlot slot, Object behavior) {
-        if (!(attacker instanceof ServerPlayer owner) || slot != EquipmentSlot.MAINHAND) return null;
-        Request request = REQUESTS.remove(owner.getUUID());
-        if (request == null || !request.spear() || !validRequest(owner, request)
-            || request.weapon().get(DataComponents.PIERCING_WEAPON) != behavior || !fullSwing(owner, request.weapon())) return null;
-        return new SpearSwing(request);
+    public static SpearSwing beginSpear(LivingEntity attacker, EquipmentSlot slot, Object behavior) {
+        SpearSwing previous = SPEAR.get();
+        if (previous != null) previous.ambiguous = true;
+        Request request = null;
+        if (attacker instanceof ServerPlayer owner && slot == EquipmentSlot.MAINHAND) {
+            Request pending = REQUESTS.remove(owner.getUUID());
+            if (pending != null && pending.spear() && validRequest(owner, pending)
+                && pending.weapon().get(DataComponents.PIERCING_WEAPON) == behavior && fullSwing(owner, pending.weapon())) request = pending;
+        }
+        // Mask an outer attack even for ineligible nested spear calls.
+        SpearSwing swing = new SpearSwing(previous, attacker, slot, request); SPEAR.set(swing); return swing;
     }
-    /** Only a completed native spear attack, with the same item and request, can catch. */
-    public static void endSpear(@Nullable SpearSwing swing, boolean completed) {
-        if (swing == null || !completed) return;
+    /** A client-side MISS is not enough: the server spear ray may still have struck an entity. */
+    public static void spearCollision(Player attacker, EquipmentSlot slot) {
+        SpearSwing swing = SPEAR.get();
+        if (swing == null) return;
+        if (swing.attacker == attacker && swing.slot == slot) swing.collision = true;
+        else swing.ambiguous = true;
+    }
+    /** Only an unambiguous, completed native spear miss can catch. */
+    public static void endSpear(SpearSwing swing, boolean completed) {
+        if (SPEAR.get() != swing) {
+            SPEAR.remove(); if (swing.previous != null) swing.previous.ambiguous = true; return;
+        }
+        if (swing.previous == null) SPEAR.remove(); else SPEAR.set(swing.previous);
+        if (!completed || swing.collision || swing.ambiguous || swing.request == null) return;
         Request request = swing.request; ServerPlayer owner = request.owner();
         if (validRequest(owner, request)) catchArrow(owner, request);
     }
@@ -217,6 +240,10 @@ public final class MeleeSilkIntercept {
         return true;
     }
     public static boolean blocksPickup(AbstractArrow arrow) { return ARROWS.containsKey(arrow); }
+    /** A held or reflected arrow is not a new shot by its current owner. */
+    public static boolean isolateLauncherEffects(@Nullable Entity entity) {
+        return entity instanceof AbstractArrow arrow && (ARROWS.containsKey(arrow) || hasReflectionTag(arrow));
+    }
     public static boolean hasEquipped(ServerPlayer owner) { return selected(owner.getMainHandItem()) != null; }
     /** Autosaves/crashes must reload the original real flight, not the transient zero-velocity hold. */
     public static Vec3 velocityForSave(Entity entity, Vec3 original) {
@@ -250,11 +277,17 @@ public final class MeleeSilkIntercept {
         if (velocity == null || tag == null || !held.arrow.addTag(tag)) { resume(held); return false; }
         detach(held);
         ProjectileDeflection directed = (projectile, defender, random) -> { projectile.setDeltaMovement(velocity); projectile.needsSync = true; };
-        boolean success = false;
+        boolean success = false, completed = false, redirected = false;
         try {
-            success = held.arrow.deflect(directed, owner, EntityReference.of(owner), true)
-                && held.arrow.isAlive() && held.arrow.getOwner() == owner && held.arrow.pickup == held.pickupRule;
+            redirected = held.arrow.deflect(directed, owner, EntityReference.of(owner), true);
+            completed = true;
         } finally {
+            // Vanilla deflect uses setOwner(EntityReference), not AbstractArrow's public
+            // setOwner(Entity) overload. A mixin may still change pickup during deflection;
+            // retain whichever rule is stricter, without manufacturing ammunition.
+            held.arrow.pickup = MeleeSilkInterceptMath.restrictivePickup(held.pickupRule, held.arrow.pickup);
+            success = completed && redirected && held.arrow.isAlive() && held.arrow.getOwner() == owner
+                && held.arrow.pickup == held.pickupRule;
             if (!success && held.arrow.getOwner() == held.shooter) {
                 // If attribution changed before an exception, retain the guard marker instead of
                 // leaving an unguarded player-owned projectile in the world.
@@ -296,6 +329,6 @@ public final class MeleeSilkIntercept {
         REQUESTS.remove(owner); Held held = HOLDS.get(owner); if (held != null) resume(held);
     }
     public static void clearServer() {
-        REQUESTS.clear(); for (Held held : List.copyOf(HOLDS.values())) resume(held);
+        REQUESTS.clear(); SPEAR.remove(); for (Held held : List.copyOf(HOLDS.values())) resume(held);
     }
 }

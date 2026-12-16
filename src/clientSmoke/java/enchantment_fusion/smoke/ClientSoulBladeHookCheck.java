@@ -40,5 +40,26 @@ public final class ClientSoulBladeHookCheck {
             if (syncMethod != 1 || spearSync != 1) throw new AssertionError("Expected one slot-sync method and spear call: " + syncMethod + "/" + spearSync);
             System.out.println("Client slot-sync invoker and native spear call: one matching method/call each");
         }
+        String stab = "(Lnet/minecraft/world/entity/EquipmentSlot;Lnet/minecraft/world/entity/Entity;FZZZ)Z";
+        try (InputStream input = ClientSoulBladeHookCheck.class.getClassLoader()
+            .getResourceAsStream("net/minecraft/world/item/component/PiercingWeapon.class")) {
+            if (input == null) throw new AssertionError("Native spear component class not found on check classpath");
+            ClassNode node = new ClassNode(); new ClassReader(input).accept(node, ClassReader.SKIP_FRAMES);
+            int calls = 0;
+            for (var method : node.methods) if (method.name.equals("attack")) {
+                for (var instruction : method.instructions) if (instruction instanceof MethodInsnNode call
+                    && call.owner.equals("net/minecraft/world/entity/LivingEntity") && call.name.equals("stabAttack")
+                    && call.desc.equals(stab)) calls++;
+            }
+            if (calls != 1) throw new AssertionError("Expected one spear stab call, found " + calls);
+        }
+        try (InputStream input = ClientSoulBladeHookCheck.class.getClassLoader()
+            .getResourceAsStream("net/minecraft/world/entity/player/Player.class")) {
+            if (input == null) throw new AssertionError("Player class not found on check classpath");
+            ClassNode node = new ClassNode(); new ClassReader(input).accept(node, ClassReader.SKIP_FRAMES);
+            long methods = node.methods.stream().filter(method -> method.name.equals("stabAttack") && method.desc.equals(stab)).count();
+            if (methods != 1) throw new AssertionError("Expected one player stab override, found " + methods);
+            System.out.println("Spear attack and player stab hook: one matching invocation/override each");
+        }
     }
 }

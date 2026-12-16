@@ -11,6 +11,7 @@ import enchantment_fusion.mechanics.signatures.SignatureCatalog;
 import enchantment_fusion.model.FusedPair;
 import enchantment_fusion.model.FusionCarrier;
 import java.util.Set;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow.Pickup;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
@@ -59,6 +60,15 @@ final class MeleeSilkInterceptTest {
         assertFalse(MeleeSilkInterceptMath.incoming(eye, Vec3.ZERO, new Vec3(2, 0, 0), incoming));
         assertFalse(MeleeSilkInterceptMath.incoming(eye, look, new Vec3(Double.NaN, 0, 0), incoming));
         assertFalse(MeleeSilkInterceptMath.incoming(null, look, new Vec3(2, 0, 0), incoming));
+    }
+    @Test void pickupGuardKeepsTheStricterRuleForAllNineTransitions() {
+        Pickup[] rules = {Pickup.ALLOWED, Pickup.CREATIVE_ONLY, Pickup.DISALLOWED};
+        for (int before = 0; before < rules.length; before++) {
+            for (int after = 0; after < rules.length; after++) {
+                assertEquals(rules[Math.max(before, after)], MeleeSilkInterceptMath.restrictivePickup(rules[before], rules[after]),
+                    rules[before] + " -> " + rules[after]);
+            }
+        }
     }
     @Test void redirectionKeepsSpeedAndRejectsInvalidInputs() {
         Vec3 result = MeleeSilkInterceptMath.redirect(new Vec3(0, 3, 4), new Vec3(-3, 4, 0));

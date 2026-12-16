@@ -15,6 +15,7 @@ import enchantment_fusion.mechanics.signatures.RangedPrimary;
 import enchantment_fusion.mechanics.signatures.PiercingChainSkills;
 import enchantment_fusion.mechanics.signatures.ThermalProjectileSkills;
 import enchantment_fusion.mechanics.signatures.MeleeGuardSkills;
+import enchantment_fusion.mechanics.signatures.MeleeSilkIntercept;
 import enchantment_fusion.mechanics.signatures.RangedGuardSkills;
 import enchantment_fusion.mechanics.signatures.GrapnelSkills;
 import enchantment_fusion.model.TriggerType;
@@ -69,7 +70,8 @@ public abstract class ProjectileImpactFusionMixin implements ProjectileLaunchWea
     @Inject(method = "setOwner(Lnet/minecraft/world/entity/Entity;)V", at = @At("TAIL"))
     private void ef$captureLaunchWeaponOnOwnerBind(@Nullable Entity owner, CallbackInfo ci) {
         Projectile self = (Projectile) (Object) this;
-        if (!(self.level() instanceof ServerLevel serverLevel) || !(owner instanceof ServerPlayer shooter)) {
+        if (!(self.level() instanceof ServerLevel serverLevel) || !(owner instanceof ServerPlayer shooter)
+            || MeleeSilkIntercept.isolateLauncherEffects(self)) {
             return;
         }
         ItemStack firedFrom = ef$actualWeapon(self);
@@ -118,7 +120,8 @@ public abstract class ProjectileImpactFusionMixin implements ProjectileLaunchWea
         CallbackInfo ci
     ) {
         Projectile self = (Projectile) (Object) this;
-        if (!(self.level() instanceof ServerLevel serverLevel) || !(self.getOwner() instanceof ServerPlayer shooter)) {
+        if (!(self.level() instanceof ServerLevel serverLevel) || !(self.getOwner() instanceof ServerPlayer shooter)
+            || MeleeSilkIntercept.isolateLauncherEffects(self)) {
             return;
         }
         if (self.getType() == EntityType.FISHING_BOBBER) {
@@ -207,6 +210,10 @@ public abstract class ProjectileImpactFusionMixin implements ProjectileLaunchWea
     @Inject(method = "onHit", at = @At("TAIL"))
     private void ef$afterOnHit(HitResult hitResult, CallbackInfo ci) {
         Projectile self = (Projectile) (Object) this;
+        // The reflected real arrow still carries the original launcher's component snapshot.
+        // It is not a new shot by the deflector, so do not dispatch its former launcher's
+        // matrix/transmutation effects or attribute its old path to the new owner.
+        if (self.level() instanceof ServerLevel && MeleeSilkIntercept.isolateLauncherEffects(self)) return;
         if (self instanceof AbstractArrow arrow) ConfirmedArrow.impact(arrow, hitResult);
         if (self.level() instanceof ServerLevel && PhantomVolley.isGhost(self)) {
             // The arrow still ran vanilla block collision, but never runs secondary fusion

@@ -14,7 +14,8 @@ class SilkInterceptScopeTest(unittest.TestCase):
         skill = source("src/main/java/enchantment_fusion/mechanics/signatures/MeleeSilkIntercept.java")
         for fragment in ("REQUEST_TICKS = 2L", "request.owner() == owner", "owner.getMainHandItem() == request.weapon()",
                          "request.pair().equals(selected(request.weapon()))", "fullSwing(owner, request.weapon())",
-                         "request.weapon().get(DataComponents.PIERCING_WEAPON) != behavior", "if (swing == null || !completed) return;"):
+                         "pending.weapon().get(DataComponents.PIERCING_WEAPON) == behavior",
+                         "if (!completed || swing.collision || swing.ambiguous || swing.request == null) return;"):
             self.assertIn(fragment, skill)
         request = skill[skill.index("public static boolean requestAirAttack"):skill.index("public static void onSwing")]
         self.assertNotIn("catchArrow(", request)
@@ -24,6 +25,9 @@ class SilkInterceptScopeTest(unittest.TestCase):
         spear = source("src/main/java/enchantment_fusion/mixin/PiercingWeaponGrapnelMixin.java")
         self.assertIn("MeleeSilkIntercept.beginSpear", spear)
         self.assertIn("MeleeSilkIntercept.endSpear(silk, completed)", spear)
+        self.assertIn("previous.ambiguous = true", skill)
+        self.assertIn("MeleeSilkIntercept.spearCollision(player, slot)",
+                      source("src/main/java/enchantment_fusion/mixin/PlayerAmberAttackMixin.java"))
         client = source("src/client/java/enchantment_fusion/mixin/ClientSoulBladeInputMixin.java")
         self.assertIn("MultiPlayerGameMode;piercingAttack", client)
         self.assertIn("client.hitResult.getType() != HitResult.Type.MISS", client)
@@ -37,6 +41,7 @@ class SilkInterceptScopeTest(unittest.TestCase):
                          "!PhantomVolley.isGhost(arrow)", "arrow.getOwner() == held.shooter", "sameContents(held)",
                          "VirtualCombatSight.clear", "GrapnelPositionTargets.allowedOrigin", "arrow.pickup == held.pickupRule",
                          "held.arrow.deflect(directed, owner", "MeleeAttackThemes.eligible(owner, living, primary)",
+                         "MeleeSilkInterceptMath.restrictivePickup(held.pickupRule, held.arrow.pickup)",
                          "velocityForSave(Entity entity, Vec3 original)", "HOLDS.remove(held.owner, held)"):
             self.assertIn(fragment, skill)
         self.assertNotIn("new Arrow(", skill)
@@ -50,6 +55,25 @@ class SilkInterceptScopeTest(unittest.TestCase):
         self.assertIn("MeleeSilkIntercept.mayHit(arrow, target)", arrow)
         persistence = source("src/main/java/enchantment_fusion/mixin/EntityAmberPersistenceMixin.java")
         self.assertIn("MeleeSilkIntercept.velocityForSave(entity, original.call(entity))", persistence)
+
+    def test_foreign_launcher_is_not_attributed_to_the_reflector(self):
+        skill = source("src/main/java/enchantment_fusion/mechanics/signatures/MeleeSilkIntercept.java")
+        self.assertIn("ARROWS.containsKey(arrow) || hasReflectionTag(arrow)", skill)
+        impact = source("src/main/java/enchantment_fusion/mixin/ProjectileImpactFusionMixin.java")
+        impact_handler = impact[impact.index("private void ef$afterOnHit"):]
+        self.assertLess(impact_handler.index("MeleeSilkIntercept.isolateLauncherEffects(self)"),
+                        impact_handler.index("ConfirmedArrow.impact(arrow, hitResult)"))
+        owner_handler = impact[impact.index("private void ef$captureLaunchWeaponOnOwnerBind"):impact.index('    @Inject(method = "shoot')]
+        launch_handler = impact[impact.index("private void ef$afterProjectileShot"):impact.index('    @Inject(method = "applyOnProjectileSpawned')]
+        self.assertIn("MeleeSilkIntercept.isolateLauncherEffects(self)", owner_handler)
+        self.assertIn("MeleeSilkIntercept.isolateLauncherEffects(self)", launch_handler)
+        self.assertIn("!MeleeSilkIntercept.isolateLauncherEffects(p)",
+                      source("src/main/java/enchantment_fusion/mechanics/MatrixRuntimeHooks.java"))
+        ranged = source("src/main/java/enchantment_fusion/mechanics/signatures/RangedPrimary.java")
+        self.assertIn("!MeleeSilkIntercept.isolateLauncherEffects(arrow)", ranged)
+        self.assertIn("MeleeSilkIntercept.isolateLauncherEffects(source.getDirectEntity())", ranged)
+        self.assertIn("MeleeSilkIntercept.isolateLauncherEffects(direct)",
+                      source("src/main/java/enchantment_fusion/mechanics/signatures/HeavyCrushSkill.java"))
 
     def test_lifecycle_priority_and_probe_wiring(self):
         skill = source("src/main/java/enchantment_fusion/mechanics/signatures/MeleeSilkIntercept.java")

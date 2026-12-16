@@ -118,6 +118,7 @@ public final class HeavyCrushSkill {
         if (!(source.getEntity() instanceof ServerPlayer owner) || !(victim instanceof LivingEntity target)
             || !GlazedStrikeEffect.canAffect(owner, target)) return false;
         Entity direct = source.getDirectEntity();
+        if (MeleeSilkIntercept.isolateLauncherEffects(direct)) return false;
         return direct == owner || (direct instanceof Projectile projectile && projectile.getOwner() == owner);
     }
     private static @Nullable Holder<Enchantment> enchant(ServerLevel level, String id) {
