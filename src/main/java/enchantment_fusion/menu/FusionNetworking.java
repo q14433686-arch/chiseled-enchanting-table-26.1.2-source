@@ -50,6 +50,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class FusionNetworking {
     public static final int MATRIX_SYNC_PROTOCOL_VERSION = 4;
+    public static final int LEGACY_MATRIX_SYNC_PROTOCOL_VERSION = 3;
     // A directional pair may contain two 128-character enchantment IDs plus separators.
     public static final int MAX_COMPENDIUM_KEY_CHARS = 512;
 
@@ -210,16 +211,21 @@ public final class FusionNetworking {
             return count;
         }
 
+        /** The original channel stays v3 so existing v3 clients do not discard the snapshot. */
         private static void write(FriendlyByteBuf buf, MatrixSyncPayload payload) {
-            FusionMatrixRegistry.Snapshot snap = payload.snapshot() != null
-                ? payload.snapshot()
+            writeVersion(buf, payload.snapshot(), LEGACY_MATRIX_SYNC_PROTOCOL_VERSION);
+        }
+
+        private static void writeVersion(FriendlyByteBuf buf, @Nullable FusionMatrixRegistry.Snapshot snapshot, int version) {
+            FusionMatrixRegistry.Snapshot snap = snapshot != null
+                ? snapshot
                 : FusionMatrixRegistry.serverSnapshot();
             try {
                 validateSnapshot(snap);
             } catch (IllegalArgumentException ex) {
                 throw new EncoderException(ex.getMessage(), ex);
             }
-            buf.writeVarInt(MATRIX_SYNC_PROTOCOL_VERSION);
+            buf.writeVarInt(version);
             Map<String, MatrixProfile> profiles = snap.profiles();
             buf.writeVarInt(profiles.size());
             for (Map.Entry<String, MatrixProfile> e : profiles.entrySet()) {
@@ -287,8 +293,8 @@ public final class FusionNetworking {
                 buf.writeUtf(t.name(), 64);
                 buf.writeVarInt(eco.cooldownTicksFor(t));
             }
-            // v4 appends this so the preceding v2/v3 field order stays unchanged.
-            buf.writeVarInt(eco.bindingReleaseXp());
+            // v4 appends this so the v3 body is byte-for-byte unchanged.
+            if (version >= 4) buf.writeVarInt(eco.bindingReleaseXp());
         }
 
         private static MatrixSyncPayload read(FriendlyByteBuf buf) {
@@ -420,6 +426,26 @@ public final class FusionNetworking {
         }
     }
 
+    /**
+     * Separate channel advertises v4 support through Fabric's normal play-channel negotiation.
+     * A v3-only client never receives this payload and still gets the original v3 channel.
+     */
+    public record MatrixSyncV4Payload(@Nullable FusionMatrixRegistry.Snapshot snapshot) implements CustomPacketPayload {
+        public static final Type<MatrixSyncV4Payload> TYPE =
+            new Type<>(EnchantmentFusion.id("matrix_sync_v4"));
+        public static final StreamCodec<FriendlyByteBuf, MatrixSyncV4Payload> STREAM_CODEC = StreamCodec.of(
+            (buf, payload) -> MatrixSyncPayload.writeVersion(buf, payload.snapshot(), 4),
+            buf -> {
+                int start = buf.readerIndex();
+                int version = buf.readVarInt();
+                buf.readerIndex(start);
+                if (version != 4) throw new DecoderException("Expected matrix v4 on matrix_sync_v4, got " + version);
+                return new MatrixSyncV4Payload(MatrixSyncPayload.read(buf).snapshot());
+            }
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
     public record OpenGrimoirePayload(int initialChapter) implements CustomPacketPayload {
         public static final Type<OpenGrimoirePayload> TYPE =
             new Type<>(EnchantmentFusion.id("open_grimoire"));
@@ -479,6 +505,7 @@ public final class FusionNetworking {
         PayloadTypeRegistry.clientboundPlay().register(CompendiumSyncPayload.TYPE, CompendiumSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(CompendiumDeltaPayload.TYPE, CompendiumDeltaPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MatrixSyncPayload.TYPE, MatrixSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(MatrixSyncV4Payload.TYPE, MatrixSyncV4Payload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OpenGrimoirePayload.TYPE, OpenGrimoirePayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(FusionVisualEventPayload.TYPE, FusionVisualEventPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(LoyaltyGuardActivationPayload.TYPE, LoyaltyGuardActivationPayload.STREAM_CODEC);
@@ -574,15 +601,15 @@ public final class FusionNetworking {
     }
 
     public static void sendMatrixSync(ServerPlayer player, FusionMatrixRegistry.Snapshot snapshot) {
-        if (ServerPlayNetworking.canSend(player, MatrixSyncPayload.TYPE)) {
+        if (ServerPlayNetworking.canSend(player, MatrixSyncV4Payload.TYPE)) {
+            ServerPlayNetworking.send(player, new MatrixSyncV4Payload(snapshot));
+        } else if (ServerPlayNetworking.canSend(player, MatrixSyncPayload.TYPE)) {
             ServerPlayNetworking.send(player, new MatrixSyncPayload(snapshot));
         }
     }
 
-    public static void applyClientMatrixSync(MatrixSyncPayload payload) {
-        if (payload != null && payload.snapshot() != null) {
-            FusionMatrixRegistry.setClientSnapshot(payload.snapshot());
-        }
+    public static void applyClientMatrixSync(@Nullable FusionMatrixRegistry.Snapshot snapshot) {
+        if (snapshot != null) FusionMatrixRegistry.setClientSnapshot(snapshot);
     }
 
     public static void sendOpenGrimoire(ServerPlayer player, int initialChapter) {

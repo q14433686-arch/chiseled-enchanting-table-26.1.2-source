@@ -16,9 +16,12 @@ import enchantment_fusion.menu.FusionNetworking;
 import enchantment_fusion.menu.FusionNetworking.CompendiumDeltaPayload;
 import enchantment_fusion.menu.FusionNetworking.CompendiumSyncPayload;
 import enchantment_fusion.menu.FusionNetworking.MatrixSyncPayload;
+import enchantment_fusion.menu.FusionNetworking.MatrixSyncV4Payload;
 import enchantment_fusion.model.FusedPair;
 import enchantment_fusion.model.FusionCarrier;
+import enchantment_fusion.model.PayloadType;
 import enchantment_fusion.model.RetainedEnchant;
+import enchantment_fusion.model.TriggerType;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.EncoderException;
@@ -223,10 +226,7 @@ class AuditBoundaryTest {
         FriendlyByteBuf old = buffer();
         try {
             MatrixSyncPayload.STREAM_CODEC.encode(modern, new MatrixSyncPayload(one));
-            // v4 appends a single bounded VarInt (0..100) after the v3 body.
-            assertEquals(full.economy().bindingReleaseXp(), modern.getUnsignedByte(modern.writerIndex() - 1));
-            modern.writerIndex(modern.writerIndex() - 1);
-            assertEquals(FusionNetworking.MATRIX_SYNC_PROTOCOL_VERSION, modern.readVarInt());
+            assertEquals(FusionNetworking.LEGACY_MATRIX_SYNC_PROTOCOL_VERSION, modern.readVarInt());
             assertEquals(1, modern.readVarInt());
             String id = modern.readUtf(128), trigger = modern.readUtf(64), payload = modern.readUtf(64);
             assertFalse(modern.readBoolean());
@@ -258,29 +258,95 @@ class AuditBoundaryTest {
         assertEquals(10, FusionMatrixRegistry.parseFromJson(null, null,
             JsonParser.parseString("{\"binding_release_xp\":\"27\"}").getAsJsonObject()).economy().bindingReleaseXp());
 
-        FriendlyByteBuf modern = buffer();
+        FriendlyByteBuf modern = buffer(), legacy = buffer();
         try {
-            MatrixSyncPayload.STREAM_CODEC.encode(modern, new MatrixSyncPayload(custom));
-            var decoded = MatrixSyncPayload.STREAM_CODEC.decode(modern).snapshot();
+            MatrixSyncV4Payload.STREAM_CODEC.encode(modern, new MatrixSyncV4Payload(custom));
+            MatrixSyncPayload.STREAM_CODEC.encode(legacy, new MatrixSyncPayload(custom));
+            assertEquals(4, modern.getUnsignedByte(0));
+            assertEquals(3, legacy.getUnsignedByte(0));
+            assertEquals(27, modern.getUnsignedByte(modern.writerIndex() - 1));
+            // The legacy body must be exactly the old v3 layout, not v4 with a changed header.
+            byte[] v3 = new byte[legacy.readableBytes()];
+            byte[] v4 = new byte[modern.readableBytes()];
+            legacy.getBytes(legacy.readerIndex(), v3);
+            modern.getBytes(modern.readerIndex(), v4);
+            byte[] v4WithoutFee = java.util.Arrays.copyOf(v4, v4.length - 1);
+            v4WithoutFee[0] = 3;
+            assertArrayEquals(v3, v4WithoutFee);
+            var decoded = MatrixSyncV4Payload.STREAM_CODEC.decode(modern).snapshot();
             assertNotNull(decoded);
             assertEquals(27, decoded.economy().bindingReleaseXp());
             assertEquals(0, modern.readableBytes());
-        } finally { modern.release(); }
-
-        FriendlyByteBuf legacy = buffer();
-        try {
-            MatrixSyncPayload.STREAM_CODEC.encode(legacy, new MatrixSyncPayload(custom));
-            // All supported versions and this bounded fee fit in one-byte VarInts.
-            assertEquals(4, legacy.getUnsignedByte(0));
-            assertEquals(27, legacy.getUnsignedByte(legacy.writerIndex() - 1));
-            legacy.setByte(0, 3);
-            legacy.writerIndex(legacy.writerIndex() - 1);
-            var decoded = MatrixSyncPayload.STREAM_CODEC.decode(legacy).snapshot();
-            assertNotNull(decoded);
-            assertEquals(10, decoded.economy().bindingReleaseXp());
-            assertEquals(custom.profiles(), decoded.profiles());
+            var oldDecoded = MatrixSyncPayload.STREAM_CODEC.decode(legacy).snapshot();
+            assertNotNull(oldDecoded);
+            assertEquals(10, oldDecoded.economy().bindingReleaseXp());
+            assertEquals(custom.profiles(), oldDecoded.profiles());
             assertEquals(0, legacy.readableBytes());
-        } finally { legacy.release(); }
+        } finally { modern.release(); legacy.release(); }
+
+        FriendlyByteBuf wrongChannelVersion = buffer();
+        try {
+            MatrixSyncPayload.STREAM_CODEC.encode(wrongChannelVersion, new MatrixSyncPayload(custom));
+            assertThrows(DecoderException.class, () -> MatrixSyncV4Payload.STREAM_CODEC.decode(wrongChannelVersion));
+        } finally { wrongChannelVersion.release(); }
+    }
+
+    /** Mimics the previous v3 client's version guard and body order independently of the new reader. */
+    @Test
+    void legacyV3ClientCanConsumeTheWholeNegotiatedOriginalChannel() {
+        var full = FusionMatrixRegistry.parseFromJson(null, null,
+            JsonParser.parseString("{\"binding_release_xp\":27,\"mid_base_xp\":13}").getAsJsonObject());
+        var profile = new FusionMatrixRegistry.MatrixProfile(TriggerType.ON_MELEE_STRIKE, PayloadType.VOLT,
+            true, Set.of(FusionCarrier.SWORD, FusionCarrier.AXE));
+        var snapshot = new FusionMatrixRegistry.Snapshot(Map.of("example:storm_edge", profile),
+            List.of(Set.of("minecraft:sharpness", "minecraft:smite")), full.economy());
+        var e = snapshot.economy();
+        FriendlyByteBuf data = buffer();
+        try {
+            MatrixSyncPayload.STREAM_CODEC.encode(data, new MatrixSyncPayload(snapshot));
+            int version = data.readVarInt();
+            assertTrue(version == 3 || version == 2, "The previous client's actual version guard");
+            assertEquals(3, version);
+            assertEquals(1, data.readVarInt());
+            assertEquals("example:storm_edge", data.readUtf(128));
+            assertEquals(profile.trigger().name(), data.readUtf(64));
+            assertEquals(profile.payload().name(), data.readUtf(64));
+            assertTrue(data.readBoolean());
+            int hostCount = data.readVarInt();
+            Set<String> hosts = new HashSet<>();
+            for (int i = 0; i < hostCount; i++) hosts.add(data.readUtf(64));
+            assertEquals(Set.of("SWORD", "AXE"), hosts);
+            assertEquals(1, data.readVarInt());
+            int memberCount = data.readVarInt();
+            Set<String> members = new HashSet<>();
+            for (int i = 0; i < memberCount; i++) members.add(data.readUtf(128));
+            assertEquals(Set.of("minecraft:sharpness", "minecraft:smite"), members);
+            for (double expected : new double[]{e.lowFailChance(), e.midFailChance(), e.highFailChance(),
+                e.repulsiveFailChance(), e.repulsiveMinFloor(), e.aberrantSocketFailChance(), e.failCeilingLow(),
+                e.failCeilingMid(), e.failCeilingHigh(), e.failCeilingRepulsive(), e.failCeilingConversion(),
+                e.failCeilingSocket(), e.stabilizerReductionRepulsive(), e.stabilizerReductionNormal()}) {
+                assertEquals(expected, data.readDouble());
+            }
+            for (int expected : new int[]{e.maxRepulsiveStabilizers(), e.maxNormalStabilizers(), e.maxLowStabilizers()})
+                assertEquals(expected, data.readVarInt());
+            assertEquals(e.normalFailFeeRatio(), data.readDouble());
+            for (int expected : new int[]{e.repulsiveBaseXp(), e.repulsiveMaxBonusXp(), e.repulsiveMaxPairReagents(),
+                e.repulsiveDefaultReagents(), e.highBaseXp(), e.highMaxXp(), e.highReagents(), e.midBaseXp(),
+                e.midMinXp(), e.midMaxXp(), e.midMaxReagents(), e.lowBaseXp(), e.lowMinXp(), e.lowMaxReagents(),
+                e.socketBookXp(), e.topUpXp(), e.expandVesselXp(), e.manageFlipSplitXp(), e.purifyAberrantXp(),
+                e.purifyAberrantStabilizers()}) assertEquals(expected, data.readVarInt());
+            assertEquals(e.meleeMinCharge(), data.readDouble());
+            assertEquals(e.meleeFullCharge(), data.readDouble());
+            int cooldowns = data.readVarInt();
+            assertEquals(TriggerType.values().length, cooldowns);
+            Set<TriggerType> seen = new HashSet<>();
+            for (int i = 0; i < cooldowns; i++) {
+                TriggerType trigger = TriggerType.valueOf(data.readUtf(64));
+                assertTrue(seen.add(trigger));
+                assertEquals(e.cooldownTicksFor(trigger), data.readVarInt());
+            }
+            assertEquals(0, data.readableBytes(), "Old v3 readers must see no trailing v4 fee");
+        } finally { data.release(); }
     }
 
     @Test

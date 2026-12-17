@@ -20,6 +20,7 @@ import enchantment_fusion.menu.FusionNetworking.CompendiumSyncPayload;
 import enchantment_fusion.menu.FusionNetworking.FusionVisualEventPayload;
 import enchantment_fusion.menu.FusionNetworking.LoyaltyGuardActivationPayload;
 import enchantment_fusion.menu.FusionNetworking.MatrixSyncPayload;
+import enchantment_fusion.menu.FusionNetworking.MatrixSyncV4Payload;
 import enchantment_fusion.menu.FusionNetworking.OpenGrimoirePayload;
 import enchantment_fusion.registry.FusionBlockEntities;
 import enchantment_fusion.registry.FusionMenus;
@@ -113,7 +114,10 @@ public final class EnchantmentFusionClient implements ClientModInitializer {
             });
         });
         ClientPlayNetworking.registerGlobalReceiver(MatrixSyncPayload.TYPE, (payload, ctx) -> {
-            ctx.client().execute(() -> FusionNetworking.applyClientMatrixSync(payload));
+            ctx.client().execute(() -> FusionNetworking.applyClientMatrixSync(payload.snapshot()));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(MatrixSyncV4Payload.TYPE, (payload, ctx) -> {
+            ctx.client().execute(() -> FusionNetworking.applyClientMatrixSync(payload.snapshot()));
         });
         ClientPlayNetworking.registerGlobalReceiver(OpenGrimoirePayload.TYPE, (payload, ctx) -> {
             ctx.client().execute(() -> ctx.client().setScreen(new FusionGrimoireScreen(null, payload.initialChapter())));
