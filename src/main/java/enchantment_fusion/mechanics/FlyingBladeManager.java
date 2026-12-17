@@ -388,7 +388,7 @@ public final class FlyingBladeManager {
                 MatrixEffectExecutor.dispatchAcrossEquippedSlots(
                     level, owner, f.weaponSnapshot,
                     EnumSet.of(TriggerType.ON_TRIDENT_CHANNEL, TriggerType.ON_PROJECTILE_IMPACT),
-                    null, hitLoc, true, 1.0F
+                    null, hitLoc, true, 1.0F, false, 0, f.flightId
                 );
                 level.sendParticles(ParticleTypes.END_ROD, hitLoc.x, hitLoc.y, hitLoc.z, 12, 0.2D, 0.2D, 0.2D, 0.08D);
                 level.playSound(null, blockHit.getBlockPos(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.80F, 1.45F);
@@ -557,7 +557,8 @@ public final class FlyingBladeManager {
                 target.hurtServer(level, level.damageSources().playerAttack(owner), finalDamage * pierceRamp);
                 target.invulnerableTime = 0;
                 MatrixEffectExecutor.dispatchAcrossEquippedSlots(
-                    level, owner, f.weaponSnapshot, triggers, target, target.position(), true, 1.0F
+                    level, owner, f.weaponSnapshot, triggers, target, target.position(), true, 1.0F,
+                    false, 0, f.flightId
                 );
                 if (f.style == FlightStyle.PHANTOM_LANCE || f.style == FlightStyle.SPEAR_CHARGE_LANCE) {
                     CrossDomainTransmutations.onProjectileImpact(level, null, owner, f.weaponSnapshot, target, target.position());

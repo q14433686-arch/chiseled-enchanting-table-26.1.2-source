@@ -356,6 +356,22 @@ public final class ProjectilePathTracker {
         return Optional.ofNullable(PATH_CACHE.get(pathId));
     }
 
+    /**
+     * Select only the flight explicitly associated with this event. A missing, sealed,
+     * expired or foreign path is not replaced by some other recent path. Failed lookup
+     * does not itself seal history: a caller-supplied mismatch is not an owner observation.
+     */
+    public static Optional<CachedFlightPath> pathForEvent(@Nullable UUID pathId, @Nullable UUID ownerId,
+                                                         @Nullable ResourceKey<Level> dimension, long gameTime) {
+        if (pathId == null || ownerId == null || dimension == null) return Optional.empty();
+        CachedFlightPath path = PATH_CACHE.get(pathId);
+        if (path == null || path.attributionSealed() || !path.ownerId().equals(ownerId)
+            || !path.dimension().equals(dimension) || gameTime < path.createdGameTime()
+            || gameTime >= path.expireGameTime()
+            || gameTime - path.createdGameTime() > ACTIVE_MAX_AGE_TICKS) return Optional.empty();
+        return Optional.of(path);
+    }
+
     public static Optional<CachedFlightPath> findLatestPathForOwner(UUID ownerId, ResourceKey<Level> dimension) {
         CachedFlightPath best = null;
         for (CachedFlightPath cand : PATH_CACHE.values()) {

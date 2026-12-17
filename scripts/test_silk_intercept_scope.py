@@ -134,6 +134,25 @@ class SilkInterceptScopeTest(unittest.TestCase):
         probe = source("src/clientSmoke/java/enchantment_fusion/smoke/MeleeSilkInterceptProbe.java")
         self.assertIn("retainedPath.attributionSealed()", probe)
 
+    def test_matrix_trajectory_uses_event_flight_not_owner_latest(self):
+        tracker = source("src/main/java/enchantment_fusion/mechanics/ProjectilePathTracker.java")
+        lookup = tracker[tracker.index("public static Optional<CachedFlightPath> pathForEvent"):
+                         tracker.index("public static Optional<CachedFlightPath> findLatestPathForOwner")]
+        for fragment in ("pathId == null", "PATH_CACHE.get(pathId)", "path.attributionSealed()",
+                         "path.ownerId().equals(ownerId)", "path.dimension().equals(dimension)",
+                         "gameTime >= path.expireGameTime()"):
+            self.assertIn(fragment, lookup)
+        self.assertNotIn("permitsAttribution(", lookup)
+        executor = source("src/main/java/enchantment_fusion/mechanics/MatrixEffectExecutor.java")
+        self.assertIn("ProjectilePathTracker.pathForEvent(trajectoryPathId", executor)
+        self.assertNotIn("findLatestPathForOwner(", executor)
+        impact = source("src/main/java/enchantment_fusion/mixin/ProjectileImpactFusionMixin.java")
+        on_hit = impact[impact.index("private void ef$afterOnHit"):impact.index("private static void applyProjectilePathSignatures")]
+        self.assertIn("true, prevInv, self.getUUID()", on_hit)
+        self.assertIn("false, 0, self.getUUID()", on_hit)
+        blade = source("src/main/java/enchantment_fusion/mechanics/FlyingBladeManager.java")
+        self.assertEqual(2, blade.count("false, 0, f.flightId"))
+
     def test_lifecycle_priority_and_probe_wiring(self):
         skill = source("src/main/java/enchantment_fusion/mechanics/signatures/MeleeSilkIntercept.java")
         self.assertIn("SignatureCatalog.resolve(pair).isEmpty()", skill)

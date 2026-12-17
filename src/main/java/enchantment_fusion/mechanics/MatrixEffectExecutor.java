@@ -212,6 +212,24 @@ public final class MatrixEffectExecutor {
         boolean capBonusHurtToSingleProc,
         int restoreInvulnTicksOnFirstHurt
     ) {
+        dispatchAcrossEquippedSlots(level, player, primaryHost, firedTriggers, targetEntity, originPos,
+            fullChargeMelee, chargeScale, capBonusHurtToSingleProc, restoreInvulnTicksOnFirstHurt, null);
+    }
+
+    /** A trajectory-dependent effect may only use the ID of the flight that caused this event. */
+    public static void dispatchAcrossEquippedSlots(
+        ServerLevel level,
+        ServerPlayer player,
+        @Nullable ItemStack primaryHost,
+        Set<TriggerType> firedTriggers,
+        @Nullable LivingEntity targetEntity,
+        Vec3 originPos,
+        boolean fullChargeMelee,
+        float chargeScale,
+        boolean capBonusHurtToSingleProc,
+        int restoreInvulnTicksOnFirstHurt,
+        @Nullable UUID trajectoryPathId
+    ) {
         if (Boolean.TRUE.equals(IN_EXECUTION.get()) || firedTriggers == null || firedTriggers.isEmpty()) {
             return;
         }
@@ -220,7 +238,7 @@ public final class MatrixEffectExecutor {
         if (primaryHost != null && !primaryHost.isEmpty()) {
             dispatchInternal(
                 level, player, primaryHost, firedTriggers, targetEntity, originPos, fullChargeMelee, chargeScale,
-                seenPairKeys, true, capBonusHurtToSingleProc, hpBaseline, restoreInvulnTicksOnFirstHurt
+                seenPairKeys, true, capBonusHurtToSingleProc, hpBaseline, restoreInvulnTicksOnFirstHurt, trajectoryPathId
             );
         }
         for (EquipmentSlot slot : SECONDARY_EQUIP_SLOTS) {
@@ -233,7 +251,7 @@ public final class MatrixEffectExecutor {
             }
             dispatchInternal(
                 level, player, equipped, firedTriggers, targetEntity, originPos, fullChargeMelee, chargeScale,
-                seenPairKeys, false, capBonusHurtToSingleProc, hpBaseline, restoreInvulnTicksOnFirstHurt
+                seenPairKeys, false, capBonusHurtToSingleProc, hpBaseline, restoreInvulnTicksOnFirstHurt, trajectoryPathId
             );
         }
     }
@@ -257,7 +275,7 @@ public final class MatrixEffectExecutor {
         }
         dispatchInternal(
             level, player, hostStack, firedTriggers, targetEntity, originPos, fullChargeMelee, chargeScale,
-            new HashSet<>(), true, false, 0.0F, 0
+            new HashSet<>(), true, false, 0.0F, 0, null
         );
     }
 
@@ -274,7 +292,8 @@ public final class MatrixEffectExecutor {
         boolean allowHostUniversalFallback,
         boolean capBonusHurtToSingleProc,
         float hpBaseline,
-        int restoreInvulnTicksOnFirstHurt
+        int restoreInvulnTicksOnFirstHurt,
+        @Nullable UUID trajectoryPathId
     ) {
         FusedEnchantmentList list = hostStack.getOrDefault(FusionDataComponents.FUSED_PAIRS, FusedEnchantmentList.EMPTY);
         if (list.isEmpty()) {
@@ -461,7 +480,7 @@ public final class MatrixEffectExecutor {
                 float scale = Math.clamp(lawScale, 0.55F, 2.6F);
                 executeDirectionalSynergy(
                     level, player, hostStack, hostForm, primaryProfile.trigger(), payload, scale, targetEntity, originPos,
-                    trajectoryEvent, waterBoots && FrostWakeDiveSkills.isDivePair(pair)
+                    trajectoryEvent, trajectoryPathId, waterBoots && FrostWakeDiveSkills.isDivePair(pair)
                 );
             } finally {
                 IN_EXECUTION.set(Boolean.FALSE);
@@ -505,6 +524,7 @@ public final class MatrixEffectExecutor {
         @Nullable LivingEntity target,
         Vec3 pos,
         boolean trajectoryEvent,
+        @Nullable UUID trajectoryPathId,
         boolean filterDiveCryoTargets
     ) {
         boolean utility = (hostForm == HostForm.TOOL || hostForm == HostForm.ARMOR);
@@ -513,13 +533,9 @@ public final class MatrixEffectExecutor {
             || catalystTrigger == TriggerType.ON_MOVEMENT_OR_LAND);
         double aoeRadius = wideCatalyst ? 4.4D : 3.2D;
 
-        CachedFlightPath cachedPath = null;
-        if (trajectoryEvent) {
-            Optional<CachedFlightPath> latest = ProjectilePathTracker.findLatestPathForOwner(player.getUUID(), level.dimension());
-            if (latest.isPresent() && (level.getGameTime() - latest.get().createdGameTime()) <= ProjectilePathTracker.ACTIVE_MAX_AGE_TICKS) {
-                cachedPath = latest.get();
-            }
-        }
+        CachedFlightPath cachedPath = trajectoryEvent
+            ? ProjectilePathTracker.pathForEvent(trajectoryPathId, player.getUUID(), level.dimension(), level.getGameTime()).orElse(null)
+            : null;
 
         switch (payload) {
             case PYRO -> {

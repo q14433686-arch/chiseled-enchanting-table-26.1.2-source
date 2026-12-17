@@ -97,6 +97,38 @@ final class ProjectilePathAttributionTest {
         assertEquals(List.of(new Vec3(0, 0, 0), new Vec3(1, 0, 0)), field(queued, "orderedNodes"));
     }
 
+    @Test void eventLookupUsesOnlyItsOwnLiveUnsealedFlightAndNeverSealsOnBadLookup() {
+        CachedFlightPath first = step(projectile, owner, Level.OVERWORLD, PathSourceKind.ARROW,
+            stack(Items.BOW), 0, 10);
+        UUID secondId = UUID.randomUUID();
+        CachedFlightPath newer = step(secondId, owner, Level.OVERWORLD, PathSourceKind.ARROW,
+            stack(Items.CROSSBOW), 100, 11);
+        assertSame(newer, ProjectilePathTracker.findLatestPathForOwner(owner, Level.OVERWORLD).orElseThrow());
+        assertSame(first, ProjectilePathTracker.pathForEvent(projectile, owner, Level.OVERWORLD, 12).orElseThrow(),
+            "An earlier arrow must not borrow the owner's newer arrow path");
+        assertSame(newer, ProjectilePathTracker.pathForEvent(secondId, owner, Level.OVERWORLD, 12).orElseThrow());
+        assertTrue(ProjectilePathTracker.pathForEvent(null, owner, Level.OVERWORLD, 12).isEmpty());
+        assertTrue(ProjectilePathTracker.pathForEvent(UUID.randomUUID(), owner, Level.OVERWORLD, 12).isEmpty());
+        assertTrue(ProjectilePathTracker.pathForEvent(projectile, other, Level.OVERWORLD, 12).isEmpty());
+        assertTrue(ProjectilePathTracker.pathForEvent(projectile, owner, Level.NETHER, 12).isEmpty());
+        assertTrue(ProjectilePathTracker.pathForEvent(projectile, owner, Level.OVERWORLD, 9).isEmpty());
+        assertTrue(ProjectilePathTracker.pathForEvent(projectile, owner, Level.OVERWORLD, 250).isEmpty());
+        assertFalse(first.attributionSealed(), "A lookup mismatch alone is not an ownership observation");
+        assertNull(step(projectile, other, Level.OVERWORLD, PathSourceKind.ARROW, stack(Items.BOW), 2, 13));
+        assertTrue(first.attributionSealed());
+        assertTrue(ProjectilePathTracker.pathForEvent(projectile, owner, Level.OVERWORLD, 13).isEmpty());
+        assertSame(first, ProjectilePathTracker.getPath(projectile).orElseThrow(), "Sealed history is retained");
+    }
+
+    @Test void eventLookupRespectsCompletionExpiryWithoutDiscardingHistoryItself() {
+        CachedFlightPath first = step(projectile, owner, Level.OVERWORLD, PathSourceKind.ARROW,
+            ItemStack.EMPTY, 0, 10);
+        ProjectilePathTracker.markPathCompleted(projectile, new Vec3(1, 0, 0), 12);
+        assertSame(first, ProjectilePathTracker.pathForEvent(projectile, owner, Level.OVERWORLD, 111).orElseThrow());
+        assertTrue(ProjectilePathTracker.pathForEvent(projectile, owner, Level.OVERWORLD, 112).isEmpty());
+        assertSame(first, ProjectilePathTracker.getPath(projectile).orElseThrow());
+    }
+
     @Test void aDifferentDimensionOrProjectileKindAlsoSealsRatherThanReassigns() {
         CachedFlightPath dimension = step(projectile, owner, Level.OVERWORLD, PathSourceKind.ARROW,
             ItemStack.EMPTY, 0, 10);

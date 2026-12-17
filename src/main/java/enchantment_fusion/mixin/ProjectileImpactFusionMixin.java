@@ -280,7 +280,7 @@ public abstract class ProjectileImpactFusionMixin implements ProjectileLaunchWea
             target.invulnerableTime = 0;
             try {
                 MatrixEffectExecutor.dispatchAcrossEquippedSlots(
-                    serverLevel, shooter, weapon, triggers, target, hitPos, true, 1.0F, true, prevInv
+                    serverLevel, shooter, weapon, triggers, target, hitPos, true, 1.0F, true, prevInv, self.getUUID()
                 );
                 if (target.getHealth() < hpBefore) {
                     target.invulnerableTime = Math.max(target.invulnerableTime, prevInv);
@@ -294,7 +294,8 @@ public abstract class ProjectileImpactFusionMixin implements ProjectileLaunchWea
             }
         } else if (hitResult instanceof BlockHitResult) {
             ProjectilePathTracker.markPathCompleted(self.getUUID(), hitPos, serverLevel.getGameTime());
-            MatrixEffectExecutor.dispatchAcrossEquippedSlots(serverLevel, shooter, weapon, triggers, null, hitPos, true, 1.0F);
+            MatrixEffectExecutor.dispatchAcrossEquippedSlots(serverLevel, shooter, weapon, triggers, null, hitPos,
+                true, 1.0F, false, 0, self.getUUID());
             CrossDomainTransmutations.onProjectileImpact(serverLevel, self, shooter, weapon, null, hitPos);
         }
     }
