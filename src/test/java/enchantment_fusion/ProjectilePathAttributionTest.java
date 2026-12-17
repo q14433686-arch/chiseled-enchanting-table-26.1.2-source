@@ -9,7 +9,9 @@ import java.lang.reflect.Field;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.SharedConstants;
+import net.minecraft.core.Holder;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -41,13 +43,19 @@ final class ProjectilePathAttributionTest {
             new Vec3(x, 0, 0), VELOCITY, time, false);
     }
 
+    private static ItemStack stack(Item item) {
+        // Bootstrap registers items, but does not bind data-pack prototypes. A direct holder
+        // gives each fixture empty prototype components without mutating the global registry.
+        return new ItemStack(Holder.direct(item));
+    }
+
     @Test void matchingAttributionAppendsWithoutReplacingTheLaunchSnapshot() {
-        ItemStack bow = new ItemStack(Items.BOW);
+        ItemStack bow = stack(Items.BOW);
         CachedFlightPath first = step(projectile, owner, Level.OVERWORLD, PathSourceKind.ARROW, bow, 0, 10);
         assertNotNull(first);
         bow.shrink(1); // the cache owns a snapshot, not the mutable launch stack
         CachedFlightPath next = step(projectile, owner, Level.OVERWORLD, PathSourceKind.ARROW,
-            new ItemStack(Items.CROSSBOW), 1, 11);
+            stack(Items.CROSSBOW), 1, 11);
         assertSame(first, next);
         assertEquals(owner, first.ownerId());
         assertTrue(first.weaponSnapshot().is(Items.BOW));
@@ -58,9 +66,9 @@ final class ProjectilePathAttributionTest {
 
     @Test void aChangedOwnerCannotAppendOrReuseTheOriginalHistoryEvenIfOwnershipReturns() throws Exception {
         CachedFlightPath original = step(projectile, owner, Level.OVERWORLD, PathSourceKind.ARROW,
-            new ItemStack(Items.BOW), 0, 10);
+            stack(Items.BOW), 0, 10);
         assertSame(original, step(projectile, owner, Level.OVERWORLD, PathSourceKind.ARROW,
-            new ItemStack(Items.BOW), 1, 11));
+            stack(Items.BOW), 1, 11));
         var originalSamples = original.snapshotSamples();
         long expiry = original.expireGameTime();
         ProjectilePathTracker.schedulePathEcho(original, 12, 3.0F, false, true);
@@ -69,13 +77,13 @@ final class ProjectilePathAttributionTest {
         assertEquals(List.of(new Vec3(0, 0, 0), new Vec3(1, 0, 0)), field(queued, "orderedNodes"));
 
         assertNull(step(projectile, other, Level.OVERWORLD, PathSourceKind.ARROW,
-            new ItemStack(Items.CROSSBOW), 4, 12));
+            stack(Items.CROSSBOW), 4, 12));
         assertTrue(original.attributionSealed());
         assertNull(step(projectile, owner, Level.OVERWORLD, PathSourceKind.ARROW,
-            new ItemStack(Items.BOW), 8, 13), "Regaining ownership must not bridge the missing interval");
+            stack(Items.BOW), 8, 13), "Regaining ownership must not bridge the missing interval");
         // Older non-projectile callers and ID-only completion cannot append to a sealed path either.
         ProjectilePathTracker.recordStep(projectile, owner, Level.OVERWORLD, PathSourceKind.ARROW,
-            new ItemStack(Items.BOW), new Vec3(9, 0, 0), VELOCITY, 14, false);
+            stack(Items.BOW), new Vec3(9, 0, 0), VELOCITY, 14, false);
         ProjectilePathTracker.markPathCompleted(projectile, new Vec3(10, 0, 0), 15);
 
         assertEquals(originalSamples, original.snapshotSamples());
