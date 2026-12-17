@@ -238,7 +238,7 @@ public final class FusionConfigStore {
         return path.size() == 1 && (path.getFirst().equals("schema_version") || path.getFirst().equals("replace"));
     }
 
-    private static void validateOverrides(JsonObject base, JsonObject overrides) {
+    static void validateOverrides(JsonObject base, JsonObject overrides) {
         for (Map.Entry<String, JsonElement> entry : overrides.entrySet()) {
             if (!FILES.contains(entry.getKey()) || !entry.getValue().isJsonObject()) throw new IllegalArgumentException("unknown file");
             validateTree(base, entry.getKey(), entry.getValue().getAsJsonObject(), new java.util.ArrayList<>());
@@ -259,7 +259,8 @@ public final class FusionConfigStore {
         }
     }
 
-    private static void validateLeaf(String file, List<String> path, JsonElement previous, @Nullable JsonElement value) {
+    // Package-visible so tests exercise exactly the same validation used for UI and saved overrides.
+    static void validateLeaf(String file, List<String> path, JsonElement previous, @Nullable JsonElement value) {
         if (value == null || value.isJsonNull() || value.isJsonObject() || value.toString().length() > MAX_VALUE_CHARS) {
             throw new IllegalArgumentException("invalid value");
         }
@@ -278,6 +279,15 @@ public final class FusionConfigStore {
             if (!next.isNumber()) throw new IllegalArgumentException("expected number");
             double n = next.getAsDouble();
             if (!Double.isFinite(n)) throw new IllegalArgumentException("invalid number");
+            // Known runtime parameters are integers even when a datapack spells its default
+            // as e.g. 200.0. Validate against their actual call-site limits, not 0..1.
+            SignatureConfigBounds.Bounds bounds = file.equals("signatures") ? SignatureConfigBounds.forPath(path) : null;
+            if (bounds != null) {
+                if (n < bounds.min() || n > bounds.max() || n != Math.rint(n)) {
+                    throw new IllegalArgumentException("signature number out of range");
+                }
+                return;
+            }
             double min = 0, max = 1;
             if (path.contains("trigger_cooldowns")) { min = 4; max = 1200; }
             else if (file.equals("transmutations") && path.contains("replenish_settings") && key.equals("xp_interval")) { min = 1; max = 10_000; }
