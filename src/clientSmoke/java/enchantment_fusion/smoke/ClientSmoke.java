@@ -65,6 +65,7 @@ public final class ClientSmoke implements ClientModInitializer {
     private boolean worldCreationRequested = false;
     private BlockPos tablePos;
     private volatile boolean serverReadyFlag = false;
+    private volatile boolean fixtureBootstrapComplete = false;
     private volatile boolean closedRitualFinished = false;
     private volatile Throwable serverFailure = null;
     private CompletableFuture<Void> resourceReloadFuture;
@@ -954,6 +955,14 @@ public final class ClientSmoke implements ClientModInitializer {
                 server.execute(() -> {
                     try {
                         ServerPlayer sp = server.getPlayerList().getPlayers().getFirst();
+                        // The player entity exists before the real client-load handshake completes.
+                        // ServerPlayer rejects damage until then, and age-dependent probes cannot
+                        // prepare a nonnegative earlier event in a brand-new world. Retry on later
+                        // ticks without installing fixtures or mutating the world prematurely.
+                        if (!sp.connection.hasClientLoaded() || sp.level().getGameTime() < 80L) {
+                            serverReadyFlag = true;
+                            return;
+                        }
                         sp.giveExperienceLevels(45);
                         sp.getInventory().add(new ItemStack(Items.LAPIS_LAZULI, 32));
                         sp.getInventory().add(new ItemStack(Items.AMETHYST_SHARD, 32));
@@ -997,11 +1006,17 @@ public final class ClientSmoke implements ClientModInitializer {
 
                         sp.openMenu(state.getMenuProvider(sp.level(), tablePos));
                         sp.containerMenu.broadcastChanges();
+                        fixtureBootstrapComplete = true;
                         serverReadyFlag = true;
                     } catch (Throwable t) {
                         serverFailure = t;
                     }
                 });
+                next(98, 1);
+            }
+            case 98 -> {
+                if (!serverReadyFlag) return;
+                if (!fixtureBootstrapComplete) { next(0, 2); return; }
                 next(1, 14);
             }
             case 1 -> {

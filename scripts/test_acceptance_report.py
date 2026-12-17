@@ -67,7 +67,11 @@ class AcceptancePlanTest(unittest.TestCase):
         client = (SMOKE / 'ClientSmoke.java').read_text(encoding='utf-8')
         initial = client.index('case 0 ->')
         after = client.index('case 1 ->', initial)
-        self.assertIn('runIndependentFixtures(sp)', client[initial:after])
+        setup = client[initial:after]
+        self.assertIn('runIndependentFixtures(sp)', setup)
+        self.assertLess(setup.index('sp.connection.hasClientLoaded()'), setup.index('runIndependentFixtures(sp)'))
+        self.assertLess(setup.index('sp.level().getGameTime() < 80L'), setup.index('runIndependentFixtures(sp)'))
+        self.assertIn('if (!fixtureBootstrapComplete) { next(0, 2); return; }', setup)
         self.assertIn('full redesign acceptance remains incomplete', client)
 
 

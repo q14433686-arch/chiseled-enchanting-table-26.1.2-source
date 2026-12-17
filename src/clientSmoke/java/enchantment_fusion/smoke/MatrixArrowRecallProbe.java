@@ -156,11 +156,15 @@ final class MatrixArrowRecallProbe {
         require(ConfirmedArrow.isProvenLiveLaunch(player, arrow), "Actual launch and world insertion must be observed");
         require(ProjectilePathTracker.pathForEvent(arrow.getUUID(), player.getUUID(), level.dimension(), level.getGameTime()).isPresent(),
             "The exact real projectile must have a matching flight path");
-        arrow.setNoGravity(true); return arrow;
+        // Preserve the actual spawned arrow but prepare a deterministic straight trajectory,
+        // as in the other server probes; natural player aim and draw timing remain untested.
+        arrow.setNoGravity(true); arrow.shoot(1, 0, 0, 3, 0); return arrow;
     }
     private static void ground(AbstractArrow arrow) {
         for (int i = 0; i < 8 && arrow.isAlive() && !((AbstractArrowAccessor) (Object) arrow).ef$isInGround(); i++) arrow.tick();
-        require(arrow.isAlive() && ((AbstractArrowAccessor) (Object) arrow).ef$isInGround(), "The actual arrow must hit the solid backstop");
+        require(arrow.isAlive() && ((AbstractArrowAccessor) (Object) arrow).ef$isInGround(),
+            "The actual arrow must hit the solid backstop; alive=" + arrow.isAlive() + " pos=" + arrow.position()
+                + " velocity=" + arrow.getDeltaMovement());
     }
     private static int matching(ServerPlayer player, ItemStack sample) {
         int count = 0;

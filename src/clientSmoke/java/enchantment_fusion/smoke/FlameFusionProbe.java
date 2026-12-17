@@ -201,10 +201,13 @@ final class FlameFusionProbe {
             var inv = new net.minecraft.world.SimpleContainer(4);
             inv.setItem(FusionStationOperations.SLOT_TARGET, gear);
             inv.setItem(FusionStationOperations.SLOT_PRIMARY, FusionStationOperations.createSingleEnchantedBook(primary, 2));
-            var preview = FusionStationOperations.inspect(inv, level.registryAccess(), FusionStationOperations.TAB_SOCKET, -1, -1);
+            // The unrelated Sharpness on the target is also a candidate. Explicitly select
+            // the one donor, rather than letting the default two-candidate selection fuse it.
+            var preview = FusionStationOperations.inspect(inv, level.registryAccess(), FusionStationOperations.TAB_SOCKET,
+                0, -1, true, enchantment_fusion.data.FusionMatrixRegistry.serverSnapshot());
             require(preview.kind() == FusionStationOperations.OperationKind.TOP_UP_LEVEL, "Expected real fusion level top-up");
-            require(FusionStationOperations.executePrimaryOperation(inv, sp, level.registryAccess(),
-                FusionStationOperations.TAB_SOCKET, -1, -1), "Primary top-up must succeed");
+            require(FusionStationOperations.executePrimaryWithReason(inv, sp, level.registryAccess(),
+                FusionStationOperations.TAB_SOCKET, 0, -1, true, preview.expectedExecuteToken()).success(), "Primary top-up must succeed");
             require(gear.getOrDefault(FusionDataComponents.FUSED_PAIRS, FusedEnchantmentList.EMPTY).pairs().getFirst().primaryLevel() == 2,
                 "Top-up must retain the upgraded fused level");
             require(gear.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).getLevel(primary) == 0

@@ -87,7 +87,9 @@ final class MatrixHarvestRecallProbe {
                 "A changed pickup target invalidates the route");
             drop.discard();
 
-            player.setItemInHand(InteractionHand.MAIN_HAND, pick("minecraft:efficiency", "minecraft:punch"));
+            // Efficiency ▷ Punch is a dedicated RangedWork direction and intentionally
+            // suppresses the generic matrix. Use an unclaimed Fortune ▷ Punch pair instead.
+            player.setItemInHand(InteractionHand.MAIN_HAND, pick("minecraft:fortune", "minecraft:punch"));
             drop = breakBlock(level, player, pos, oldItems, foreign);
             require(RecallProbeAccess.routes("EventDropRecall").containsKey(drop), "GALE must route its actual block drop");
             drop.setNoPickUpDelay(); drop.setItem(drop.getItem().copy()); drop.setDeltaMovement(Vec3.ZERO);
