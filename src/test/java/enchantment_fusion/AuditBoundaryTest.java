@@ -2,6 +2,7 @@ package enchantment_fusion;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import enchantment_fusion.data.FusionMatrixRegistry;
@@ -222,7 +223,10 @@ class AuditBoundaryTest {
         FriendlyByteBuf old = buffer();
         try {
             MatrixSyncPayload.STREAM_CODEC.encode(modern, new MatrixSyncPayload(one));
-            assertEquals(3, modern.readVarInt());
+            // v4 appends a single bounded VarInt (0..100) after the v3 body.
+            assertEquals(full.economy().bindingReleaseXp(), modern.getUnsignedByte(modern.writerIndex() - 1));
+            modern.writerIndex(modern.writerIndex() - 1);
+            assertEquals(FusionNetworking.MATRIX_SYNC_PROTOCOL_VERSION, modern.readVarInt());
             assertEquals(1, modern.readVarInt());
             String id = modern.readUtf(128), trigger = modern.readUtf(64), payload = modern.readUtf(64);
             assertFalse(modern.readBoolean());
@@ -233,8 +237,50 @@ class AuditBoundaryTest {
             var decoded = MatrixSyncPayload.STREAM_CODEC.decode(old).snapshot();
             assertNotNull(decoded);
             assertFalse(decoded.profiles().get("example:legacy").classifiedForFusion());
+            assertEquals(10, decoded.economy().bindingReleaseXp());
             assertEquals(0, old.readableBytes());
         } finally { modern.release(); old.release(); }
+    }
+
+    @Test
+    void bindingReleaseFeeDefaultsAndVersionedMatrixSync() {
+        var defaults = FusionMatrixRegistry.parseFromJson(null, null, new JsonObject());
+        assertEquals(10, defaults.economy().bindingReleaseXp());
+        var custom = FusionMatrixRegistry.parseFromJson(null, null,
+            JsonParser.parseString("{\"binding_release_xp\":27}").getAsJsonObject());
+        assertEquals(27, custom.economy().bindingReleaseXp());
+        assertEquals(0, FusionMatrixRegistry.parseFromJson(null, null,
+            JsonParser.parseString("{\"binding_release_xp\":-2}").getAsJsonObject()).economy().bindingReleaseXp());
+        assertEquals(100, FusionMatrixRegistry.parseFromJson(null, null,
+            JsonParser.parseString("{\"binding_release_xp\":101}").getAsJsonObject()).economy().bindingReleaseXp());
+        assertEquals(10, FusionMatrixRegistry.parseFromJson(null, null,
+            JsonParser.parseString("{\"binding_release_xp\":2.5}").getAsJsonObject()).economy().bindingReleaseXp());
+        assertEquals(10, FusionMatrixRegistry.parseFromJson(null, null,
+            JsonParser.parseString("{\"binding_release_xp\":\"27\"}").getAsJsonObject()).economy().bindingReleaseXp());
+
+        FriendlyByteBuf modern = buffer();
+        try {
+            MatrixSyncPayload.STREAM_CODEC.encode(modern, new MatrixSyncPayload(custom));
+            var decoded = MatrixSyncPayload.STREAM_CODEC.decode(modern).snapshot();
+            assertNotNull(decoded);
+            assertEquals(27, decoded.economy().bindingReleaseXp());
+            assertEquals(0, modern.readableBytes());
+        } finally { modern.release(); }
+
+        FriendlyByteBuf legacy = buffer();
+        try {
+            MatrixSyncPayload.STREAM_CODEC.encode(legacy, new MatrixSyncPayload(custom));
+            // All supported versions and this bounded fee fit in one-byte VarInts.
+            assertEquals(4, legacy.getUnsignedByte(0));
+            assertEquals(27, legacy.getUnsignedByte(legacy.writerIndex() - 1));
+            legacy.setByte(0, 3);
+            legacy.writerIndex(legacy.writerIndex() - 1);
+            var decoded = MatrixSyncPayload.STREAM_CODEC.decode(legacy).snapshot();
+            assertNotNull(decoded);
+            assertEquals(10, decoded.economy().bindingReleaseXp());
+            assertEquals(custom.profiles(), decoded.profiles());
+            assertEquals(0, legacy.readableBytes());
+        } finally { legacy.release(); }
     }
 
     @Test

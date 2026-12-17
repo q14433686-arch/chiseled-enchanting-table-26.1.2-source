@@ -76,6 +76,24 @@ class FusionConfigBoundsTest {
     }
 
     @Test
+    void bindingReleaseFeeIsAnIntegralLevelCountForUiAndSavedOverrides() {
+        List<String> path = List.of("binding_release_xp");
+        JsonPrimitive old = new JsonPrimitive(10.0);
+        for (int allowed : List.of(0, 10, 100)) {
+            assertDoesNotThrow(() -> FusionConfigStore.validateLeaf("economy", path, old, new JsonPrimitive(allowed)));
+        }
+        for (double rejected : List.of(-1.0, 10.5, 101.0)) {
+            assertThrows(IllegalArgumentException.class, () -> FusionConfigStore.validateLeaf(
+                "economy", path, old, new JsonPrimitive(rejected)));
+        }
+        JsonObject base = JsonParser.parseString("{\"economy\":{\"binding_release_xp\":10}}").getAsJsonObject();
+        JsonObject changed = JsonParser.parseString("{\"economy\":{\"binding_release_xp\":25}}").getAsJsonObject();
+        assertDoesNotThrow(() -> FusionConfigStore.validateOverrides(base, changed));
+        changed.getAsJsonObject("economy").addProperty("binding_release_xp", 100.1);
+        assertThrows(IllegalArgumentException.class, () -> FusionConfigStore.validateOverrides(base, changed));
+    }
+
+    @Test
     void savedOverridesUseTheSameChecksAndStillRejectUnknownLeaves() {
         JsonObject base = JsonParser.parseString("""
             {"signatures":{"signatures":{"phantom_assassin_step":{"energy_capacity_ticks":200}}}}

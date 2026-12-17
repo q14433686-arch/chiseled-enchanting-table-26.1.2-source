@@ -318,7 +318,8 @@ public final class FusionConfigStore {
             else if (key.equals("repulsive_max_bonus_xp")) max = 50;
             else if (key.endsWith("_xp")) max = 100;
             else if (key.endsWith("_reagents")) max = 64;
-            boolean integral = !old.getAsString().contains(".") && !old.getAsString().toLowerCase(java.util.Locale.ROOT).contains("e");
+            boolean integral = (file.equals("economy") && path.size() == 1 && key.equals("binding_release_xp"))
+                || (!old.getAsString().contains(".") && !old.getAsString().toLowerCase(java.util.Locale.ROOT).contains("e"));
             if (n < min || n > max || (integral && n != Math.rint(n))) throw new IllegalArgumentException("number out of range");
         } else if (old.isString()) {
             if (!next.isString()) throw new IllegalArgumentException("expected string");

@@ -90,6 +90,7 @@ public final class FusionMatrixRegistry {
         int topUpXp,
         int expandVesselXp,
         int manageFlipSplitXp,
+        int bindingReleaseXp,
         int purifyAberrantXp,
         int purifyAberrantStabilizers,
         double meleeMinCharge,
@@ -143,6 +144,7 @@ public final class FusionMatrixRegistry {
             2,     // topUpXp
             5,     // expandVesselXp
             2,     // manageFlipSplitXp
+            10,    // bindingReleaseXp (levels; release operation is not implemented yet)
             25,    // purifyAberrantXp
             3,     // purifyAberrantStabilizers
             0.55,  // meleeMinCharge
@@ -151,6 +153,7 @@ public final class FusionMatrixRegistry {
         );
 
         public EconomyConfig {
+            bindingReleaseXp = Math.clamp(bindingReleaseXp, 0, 100);
             Map<TriggerType, Integer> copy = new EnumMap<>(TriggerType.class);
             for (TriggerType t : TriggerType.values()) {
                 int raw = (triggerCooldowns != null && triggerCooldowns.containsKey(t))
@@ -209,6 +212,7 @@ public final class FusionMatrixRegistry {
                 DEFAULT.topUpXp,
                 DEFAULT.expandVesselXp,
                 DEFAULT.manageFlipSplitXp,
+                DEFAULT.bindingReleaseXp,
                 DEFAULT.purifyAberrantXp,
                 DEFAULT.purifyAberrantStabilizers,
                 DEFAULT.meleeMinCharge,
@@ -546,6 +550,7 @@ public final class FusionMatrixRegistry {
             readInt(obj, "top_up_xp", d.topUpXp(), 0, 100),
             readInt(obj, "expand_vessel_xp", d.expandVesselXp(), 0, 100),
             readInt(obj, "manage_flip_split_xp", d.manageFlipSplitXp(), 0, 100),
+            readBindingReleaseXp(obj, d.bindingReleaseXp()),
             readInt(obj, "purify_aberrant_xp", d.purifyAberrantXp(), 0, 200),
             readInt(obj, "purify_aberrant_stabilizers", d.purifyAberrantStabilizers(), 1, 64),
             minCharge,
@@ -603,6 +608,18 @@ public final class FusionMatrixRegistry {
         return obj.has(key) && obj.get(key).isJsonPrimitive() && obj.get(key).getAsJsonPrimitive().isNumber()
             ? Math.clamp(obj.get(key).getAsInt(), lo, hi)
             : def;
+    }
+
+    private static int readBindingReleaseXp(JsonObject obj, int fallback) {
+        if (!obj.has("binding_release_xp") || !obj.get("binding_release_xp").isJsonPrimitive()
+            || !obj.getAsJsonPrimitive("binding_release_xp").isNumber()) return fallback;
+        try {
+            double number = obj.get("binding_release_xp").getAsDouble();
+            if (!Double.isFinite(number) || number != Math.rint(number)) return fallback;
+            return (int) Math.clamp(number, 0.0D, 100.0D);
+        } catch (RuntimeException ex) {
+            return fallback;
+        }
     }
 
     public static Snapshot createBuiltInSnapshot() {

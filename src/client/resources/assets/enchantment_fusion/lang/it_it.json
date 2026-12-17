@@ -836,6 +836,7 @@
   "config.enchantment_fusion.field.top_up_xp": "Top Up Xp",
   "config.enchantment_fusion.field.expand_vessel_xp": "Expand Vessel Xp",
   "config.enchantment_fusion.field.manage_flip_split_xp": "Manage Flip Split Xp",
+  "config.enchantment_fusion.field.binding_release_xp": "Rilascio vincolo: livelli (non ancora disponibile)",
   "config.enchantment_fusion.field.purify_aberrant_xp": "Purify Aberrant Xp",
   "config.enchantment_fusion.field.purify_aberrant_stabilizers": "Purify Aberrant Stabilizers",
   "config.enchantment_fusion.field.melee_min_charge": "Melee Min Charge",

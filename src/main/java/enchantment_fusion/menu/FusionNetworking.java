@@ -49,7 +49,7 @@ import org.jetbrains.annotations.Nullable;
  * </ul>
  */
 public final class FusionNetworking {
-    public static final int MATRIX_SYNC_PROTOCOL_VERSION = 3;
+    public static final int MATRIX_SYNC_PROTOCOL_VERSION = 4;
     // A directional pair may contain two 128-character enchantment IDs plus separators.
     public static final int MAX_COMPENDIUM_KEY_CHARS = 512;
 
@@ -287,11 +287,13 @@ public final class FusionNetworking {
                 buf.writeUtf(t.name(), 64);
                 buf.writeVarInt(eco.cooldownTicksFor(t));
             }
+            // v4 appends this so the preceding v2/v3 field order stays unchanged.
+            buf.writeVarInt(eco.bindingReleaseXp());
         }
 
         private static MatrixSyncPayload read(FriendlyByteBuf buf) {
             int wireVersion = buf.readVarInt();
-            if (wireVersion != MATRIX_SYNC_PROTOCOL_VERSION && wireVersion != 2) {
+            if (wireVersion < 2 || wireVersion > MATRIX_SYNC_PROTOCOL_VERSION) {
                 int skipped = buf.readableBytes();
                 buf.skipBytes(skipped);
                 EnchantmentFusion.LOGGER.warn(
@@ -390,6 +392,8 @@ public final class FusionNetworking {
                 }
             }
 
+            int bindingReleaseXp = wireVersion >= 4
+                ? Math.clamp(buf.readVarInt(), 0, 100) : EconomyConfig.DEFAULT.bindingReleaseXp();
             EconomyConfig eco = new EconomyConfig(
                 lowFail, midFail, highFail, repFail, repFloor, abSockFail,
                 ceilLow, ceilMid, ceilHigh, ceilRep, ceilConv, ceilSock,
@@ -398,7 +402,7 @@ public final class FusionNetworking {
                 highBaseXp, highMaxXp, highReag,
                 midBaseXp, midMinXp, midMaxXp, midMaxReag,
                 lowBaseXp, lowMinXp, lowMaxReag,
-                sockXp, topUpXp, expandXp, manageXp,
+                sockXp, topUpXp, expandXp, manageXp, bindingReleaseXp,
                 purifyXp, purifyStab,
                 meleeMin, meleeFull,
                 cooldowns

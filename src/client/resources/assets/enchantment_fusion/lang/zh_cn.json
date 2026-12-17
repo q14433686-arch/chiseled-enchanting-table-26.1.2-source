@@ -836,6 +836,7 @@
   "config.enchantment_fusion.field.top_up_xp": "升级经验等级",
   "config.enchantment_fusion.field.expand_vessel_xp": "扩容经验等级",
   "config.enchantment_fusion.field.manage_flip_split_xp": "反转或拆分经验等级",
+  "config.enchantment_fusion.field.binding_release_xp": "绑定解除费用：经验等级（功能尚未开放）",
   "config.enchantment_fusion.field.purify_aberrant_xp": "净化畸变经验等级",
   "config.enchantment_fusion.field.purify_aberrant_stabilizers": "净化畸变稳定晶数量",
   "config.enchantment_fusion.field.melee_min_charge": "近战最低蓄力比例",

@@ -36,6 +36,7 @@
   "top_up_xp": 2,
   "expand_vessel_xp": 5,
   "manage_flip_split_xp": 2,
+  "binding_release_xp": 10,
   "purify_aberrant_xp": 25,
   "purify_aberrant_stabilizers": 3,
   "melee_min_charge": 0.55,
