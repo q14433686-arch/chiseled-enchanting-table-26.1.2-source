@@ -8,11 +8,14 @@ import enchantment_fusion.mechanics.ProjectilePathTracker.PathSourceKind;
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /** Pure cache tests, not evidence of actual projectile/Mixin or game-tick execution. */
@@ -21,6 +24,11 @@ final class ProjectilePathAttributionTest {
     private final UUID other = UUID.randomUUID();
     private final UUID projectile = UUID.randomUUID();
     private static final Vec3 VELOCITY = new Vec3(1, 0, 0);
+
+    @BeforeAll static void bootstrapRegistries() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+    }
 
     @AfterEach void cleanup() {
         ProjectilePathTracker.onPlayerDisconnect(owner);
