@@ -60,6 +60,7 @@ public abstract class ServerPlayerGameModeHarvestMixin {
             if (destroyed && level != null && this.player != null && this.player.level() == level && !this.player.isCreative()) {
                 SignaturePairs.onPostDestroyHarvestDrops(level, this.player, tool, pos, state);
                 CrossDomainTransmutations.onPostDestroyBlockDrops(level, this.player, pos, state, tool);
+                HarvestDropCapture.commitMatrixPull(level, this.player, pos);
             }
             completed = true;
             return destroyed;
@@ -91,6 +92,7 @@ public abstract class ServerPlayerGameModeHarvestMixin {
                 SealedOreSkills.sealDrop((ServerLevel) level, (ServerPlayer) breaker, pos, state, blockEntity, lootTool);
                 FortuneBankSkills.afterDestroy((ServerLevel) level, (ServerPlayer) breaker, pos, state, blockEntity, lootTool);
                 GrapnelMining.afterMined((ServerLevel) level, (ServerPlayer) breaker, pos, state, lootTool);
+                HarvestDropCapture.prepareMatrixPull((ServerLevel) level, (ServerPlayer) breaker, pos, lootTool);
             }
         } finally {
             if (tracked) HarvestDropCapture.leavePlayerDestroy((ServerLevel) level, (ServerPlayer) breaker, pos);

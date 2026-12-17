@@ -44,7 +44,17 @@ public final class HarvestDropCapture {
 
     /** Identity and before/after count from one actual Fortune function, never a second loot roll. */
     public record FortuneOutcome(ItemStack output, ItemStack snapshot, int before, int after, boolean ambiguous) {}
-    private record VerifiedDrop(ItemEntity entity, ItemStack stack, ItemStack snapshot) {}
+    /** Only the enclosing loot observer can mint this evidence for an exact spawned stack. */
+    static final class VerifiedDrop {
+        private final ItemEntity entity;
+        private final ItemStack stack, snapshot;
+        private VerifiedDrop(ItemEntity entity, ItemStack stack, ItemStack snapshot) {
+            this.entity = entity; this.stack = stack; this.snapshot = snapshot;
+        }
+        ItemEntity entity() { return entity; }
+        ItemStack stack() { return stack; }
+        ItemStack snapshot() { return snapshot; }
+    }
     private static final class LootFrame {
         final ItemStack tool; final BlockState state; final boolean sneaking;
         final Map<ItemStack, FortuneOutcome> outcomes = new IdentityHashMap<>();
@@ -71,6 +81,10 @@ public final class HarvestDropCapture {
         boolean overflowed;
         boolean overflowWarned;
         boolean smeltOverflowWarned;
+        boolean matrixPullRequested, matrixCaptureAmbiguous;
+        int matrixCaptureCalls;
+        double matrixPullRadius;
+        List<VerifiedDrop> matrixDrops = List.of();
         Frame(ServerLevel level, ServerPlayer player, BlockPos pos) {
             this.level = level; this.player = player.getUUID(); this.breaker = player;
             this.originalMainHand = player.getMainHandItem(); this.pos = pos.immutable();
@@ -238,6 +252,44 @@ public final class HarvestDropCapture {
         Frame frame = current(level, pos);
         return frame != null && frame.breaker == player && stack != null && !stack.isEmpty()
             && frame.originalMainHand == stack && player.getMainHandItem() == stack;
+    }
+
+    /**
+     * Matrix harvest events fire before playerDestroy has produced loot. Remember only
+     * this frame's intent; do not scan or move any existing nearby entity.
+     */
+    public static void requestMatrixPull(ServerLevel level, ServerPlayer player, BlockPos pos, double radius) {
+        Frame frame = current(level, pos);
+        if (frame == null || frame.breaker != player || frame.collecting != 0
+            || !Double.isFinite(radius) || radius <= 0 || radius > 7.0D) return;
+        frame.matrixPullRequested = true;
+        frame.matrixPullRadius = Math.max(frame.matrixPullRadius, radius);
+    }
+
+    /** Take a snapshot of the verified results while the exact playerDestroy loot scope is still open. */
+    public static void prepareMatrixPull(ServerLevel level, ServerPlayer player, BlockPos pos, ItemStack lootTool) {
+        Frame frame = current(level, pos);
+        if (frame == null || frame.breaker != player || !frame.matrixPullRequested) return;
+        LootFrame loot = frame.lootFrames.peekFirst();
+        if (++frame.matrixCaptureCalls != 1 || frame.collecting != 1 || loot == null || loot.tool != lootTool
+            || frame.overflowed || loot.verifiedCalls != 1 || loot.verifiedAmbiguous) {
+            frame.matrixCaptureAmbiguous = true; frame.matrixDrops = List.of(); return;
+        }
+        frame.matrixDrops = List.copyOf(loot.verified);
+    }
+
+    /** Publish only after the enclosing destroyBlock returned success and other drop transforms ran. */
+    public static void commitMatrixPull(ServerLevel level, ServerPlayer player, BlockPos pos) {
+        Frame frame = current(level, pos);
+        if (frame == null || frame.breaker != player || !frame.matrixPullRequested || frame.matrixCaptureAmbiguous
+            || frame.matrixCaptureCalls != 1 || frame.overflowed || frame.collecting != 0) return;
+        AABB box = AABB.ofSize(Vec3.atCenterOf(pos), frame.matrixPullRadius * 2.0D,
+            frame.matrixPullRadius, frame.matrixPullRadius * 2.0D);
+        List<VerifiedDrop> drops = frame.matrixDrops;
+        frame.matrixDrops = List.of(); frame.matrixCaptureCalls = 0; // consume before any callbacks
+        for (VerifiedDrop drop : drops) {
+            if (box.intersects(drop.entity().getBoundingBox())) EventDropRecall.offer(level, player, pos, drop);
+        }
     }
 
     /** Strict provenance: exact loot-list object, exact successful popResource entity, unchanged stack. */

@@ -8,7 +8,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /** Short bounded virtual-effect rays never ask the world to load unseen terrain. */
-final class VirtualCombatSight {
+public final class VirtualCombatSight {
     private VirtualCombatSight() {}
     static boolean loaded(ServerLevel level, Vec3 from, Vec3 to) {
         if (!Double.isFinite(from.x) || !Double.isFinite(from.y) || !Double.isFinite(from.z)
@@ -23,7 +23,7 @@ final class VirtualCombatSight {
         }
         return true;
     }
-    static boolean clear(ServerLevel level, ServerPlayer owner, Vec3 from, Vec3 to) {
+    public static boolean clear(ServerLevel level, ServerPlayer owner, Vec3 from, Vec3 to) {
         if (!loaded(level, from, to)) return false;
         return level.clipIncludingBorder(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, owner))
             .getType() == HitResult.Type.MISS;

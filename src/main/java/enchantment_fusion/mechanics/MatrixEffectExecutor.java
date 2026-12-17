@@ -87,7 +87,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
@@ -481,7 +480,8 @@ public final class MatrixEffectExecutor {
                 float scale = Math.clamp(lawScale, 0.55F, 2.6F);
                 executeDirectionalSynergy(
                     level, player, hostStack, hostForm, primaryProfile.trigger(), payload, scale, targetEntity, originPos,
-                    trajectoryEvent, trajectoryPathId, waterBoots && FrostWakeDiveSkills.isDivePair(pair)
+                    trajectoryEvent, trajectoryPathId, firedTriggers.contains(TriggerType.ON_BLOCK_HARVEST),
+                    waterBoots && FrostWakeDiveSkills.isDivePair(pair)
                 );
             } finally {
                 IN_EXECUTION.set(Boolean.FALSE);
@@ -526,6 +526,7 @@ public final class MatrixEffectExecutor {
         Vec3 pos,
         boolean trajectoryEvent,
         @Nullable UUID trajectoryPathId,
+        boolean harvestEvent,
         boolean filterDiveCryoTargets
     ) {
         boolean utility = (hostForm == HostForm.TOOL || hostForm == HostForm.ARMOR);
@@ -623,7 +624,7 @@ public final class MatrixEffectExecutor {
                     ProjectilePathTracker.applyPathTrailEffect(level, player, cachedPath, PathTrailStyle.GALE_VACUUM_LINE, scale * 0.80F);
                 }
                 if (hostForm == HostForm.TOOL) {
-                    pullNearbyDrops(level, player, pos, 6.0D);
+                    if (harvestEvent) HarvestDropCapture.requestMatrixPull(level, player, BlockPos.containing(pos), 6.0D);
                     grantEffect(player, "speed", 55, 0);
                 } else {
                     for (LivingEntity mob : nearbyHostiles(level, player, pos, aoeRadius + 0.8D, null)) {
@@ -653,7 +654,7 @@ public final class MatrixEffectExecutor {
                 if (cachedPath != null) {
                     ProjectilePathTracker.schedulePathEcho(cachedPath, 10L, 2.2F * scale, true, true);
                 }
-                pullNearbyDrops(level, player, pos, 7.0D);
+                if (harvestEvent) HarvestDropCapture.requestMatrixPull(level, player, BlockPos.containing(pos), 7.0D);
                 // A hit commonly consumes its original arrow. Only a still-existing,
                 // launch-proven arrow may later return, after vanilla pickup conditions hold.
                 // Also offer the same chance on block impact, where a real arrow can remain.
@@ -828,14 +829,6 @@ public final class MatrixEffectExecutor {
             double t = (double) i / (double) steps;
             Vec3 p = from.lerp(to, t);
             level.sendParticles(type, p.x, p.y, p.z, 1, 0.02D, 0.02D, 0.02D, 0.0D);
-        }
-    }
-
-    private static void pullNearbyDrops(ServerLevel level, ServerPlayer player, Vec3 center, double radius) {
-        AABB box = AABB.ofSize(center, radius * 2.0D, radius, radius * 2.0D);
-        for (ItemEntity itemEntity : level.getEntitiesOfClass(ItemEntity.class, box, Entity::isAlive)) {
-            itemEntity.setNoPickUpDelay();
-            itemEntity.teleportTo(player.getX(), player.getY() + 0.4D, player.getZ());
         }
     }
 
