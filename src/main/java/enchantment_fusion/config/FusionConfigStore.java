@@ -253,14 +253,21 @@ public final class FusionConfigStore {
             if (entry.getValue().isJsonObject() && existing.isJsonObject()) {
                 validateTree(base, file, entry.getValue().getAsJsonObject(), path);
             } else {
-                validateLeaf(file, path, existing, entry.getValue());
+                // Existing sparse files may contain values the old validator accepted but
+                // the runtime subsequently clamped. Preserve them during reload/update.
+                validateLeaf(file, path, existing, entry.getValue(), true);
             }
             path.removeLast();
         }
     }
 
-    // Package-visible so tests exercise exactly the same validation used for UI and saved overrides.
+    // UI updates use strict bounds; saved trees retain previously valid legacy values.
     static void validateLeaf(String file, List<String> path, JsonElement previous, @Nullable JsonElement value) {
+        validateLeaf(file, path, previous, value, false);
+    }
+
+    private static void validateLeaf(String file, List<String> path, JsonElement previous, @Nullable JsonElement value,
+                                     boolean preserveLegacySignature) {
         if (value == null || value.isJsonNull() || value.isJsonObject() || value.toString().length() > MAX_VALUE_CHARS) {
             throw new IllegalArgumentException("invalid value");
         }
@@ -283,10 +290,10 @@ public final class FusionConfigStore {
             // as e.g. 200.0. Validate against their actual call-site limits, not 0..1.
             SignatureConfigBounds.Bounds bounds = file.equals("signatures") ? SignatureConfigBounds.forPath(path) : null;
             if (bounds != null) {
-                if (n < bounds.min() || n > bounds.max() || n != Math.rint(n)) {
-                    throw new IllegalArgumentException("signature number out of range");
-                }
-                return;
+                if (n >= bounds.min() && n <= bounds.max() && n == Math.rint(n)) return;
+                if (!preserveLegacySignature) throw new IllegalArgumentException("signature number out of range");
+                // Fall through to the exact pre-range validator. This permits only values
+                // that were already accepted in saved overrides, not arbitrary outliers.
             }
             double min = 0, max = 1;
             if (path.contains("trigger_cooldowns")) { min = 4; max = 1200; }

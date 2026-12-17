@@ -76,6 +76,32 @@ class FusionConfigBoundsTest {
     }
 
     @Test
+    void legacyOverridesKeepPreviouslyAcceptedValuesWithoutAllowingNewInvalidUpdates() {
+        JsonObject base = JsonParser.parseString("""
+            {"signatures":{"signatures":{"phantom_assassin_step":{"energy_capacity_ticks":200},
+              "overflow_plating":{"growth_cap_percent":200}}},"economy":{"low_fail_chance":0.0}}
+            """).getAsJsonObject();
+        JsonObject oldOverrides = JsonParser.parseString("""
+            {"signatures":{"signatures":{"phantom_assassin_step":{"energy_capacity_ticks":0}}},
+             "economy":{"low_fail_chance":0.25}}
+            """).getAsJsonObject();
+        List<String> path = List.of("signatures", "phantom_assassin_step", "energy_capacity_ticks");
+        assertDoesNotThrow(() -> FusionConfigStore.validateOverrides(base, oldOverrides),
+            "Do not discard unrelated overrides when an old 0..1 value was previously allowed");
+        assertThrows(IllegalArgumentException.class, () -> FusionConfigStore.validateLeaf(
+            "signatures", path, new JsonPrimitive(200), new JsonPrimitive(0)),
+            "A new UI edit must use the real runtime range");
+        oldOverrides.getAsJsonObject("signatures").getAsJsonObject("signatures")
+            .getAsJsonObject("phantom_assassin_step").addProperty("energy_capacity_ticks", 1201);
+        assertThrows(IllegalArgumentException.class, () -> FusionConfigStore.validateOverrides(base, oldOverrides));
+        JsonObject notPreviouslyAllowed = JsonParser.parseString("""
+            {"signatures":{"signatures":{"overflow_plating":{"growth_cap_percent":1}}}}
+            """).getAsJsonObject();
+        assertThrows(IllegalArgumentException.class, () -> FusionConfigStore.validateOverrides(base, notPreviouslyAllowed),
+            "Legacy fallback must honor old explicit bounds, not allow any 0..1 value");
+    }
+
+    @Test
     void bindingReleaseFeeIsAnIntegralLevelCountForUiAndSavedOverrides() {
         List<String> path = List.of("binding_release_xp");
         JsonPrimitive old = new JsonPrimitive(10.0);
