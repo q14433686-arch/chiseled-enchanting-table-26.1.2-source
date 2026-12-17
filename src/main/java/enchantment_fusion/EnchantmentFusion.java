@@ -24,6 +24,7 @@ import enchantment_fusion.mechanics.signatures.RangedSneakSkills;
 import enchantment_fusion.mechanics.signatures.RangedGuardSkills;
 import enchantment_fusion.mechanics.signatures.RangedMendingSkills;
 import enchantment_fusion.mechanics.signatures.RangedSilkSkills;
+import enchantment_fusion.mechanics.signatures.MatrixArrowRecovery;
 import enchantment_fusion.mechanics.signatures.MeleeImpulseSkills;
 import enchantment_fusion.mechanics.signatures.LootingFireSeedSkills;
 import enchantment_fusion.mechanics.signatures.EmberHarvestSkills;
@@ -85,6 +86,7 @@ public final class EnchantmentFusion implements ModInitializer {
         RangedGuardSkills.init();
         RangedMendingSkills.init();
         RangedSilkSkills.init();
+        MatrixArrowRecovery.init();
         MeleeImpulseSkills.init();
         LootingFireSeedSkills.init();
         EmberHarvestSkills.init();

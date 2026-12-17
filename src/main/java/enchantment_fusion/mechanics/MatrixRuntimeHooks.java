@@ -40,6 +40,7 @@ import enchantment_fusion.mechanics.signatures.RangedGuardSkills;
 import enchantment_fusion.mechanics.signatures.RangedMendingSkills;
 import enchantment_fusion.mechanics.signatures.RangedSilkSkills;
 import enchantment_fusion.mechanics.signatures.ConfirmedArrow;
+import enchantment_fusion.mechanics.signatures.MatrixArrowRecovery;
 import enchantment_fusion.mechanics.signatures.ConfirmedMining;
 import enchantment_fusion.mechanics.signatures.MeleeImpulseSkills;
 import enchantment_fusion.mechanics.signatures.LootingFireSeedSkills;
@@ -149,6 +150,7 @@ public final class MatrixRuntimeHooks {
             RangedGuardSkills.clearServer();
             RangedMendingSkills.clearServer();
             RangedSilkSkills.clearServer();
+            MatrixArrowRecovery.clearServer();
             ConfirmedArrow.clearServer();
             MeleeImpulseSkills.clearServer();
             LootingFireSeedSkills.clearServer();
@@ -239,6 +241,7 @@ public final class MatrixRuntimeHooks {
             RangedGuardSkills.clearPlayer(pid);
             RangedMendingSkills.clearPlayer(pid);
             RangedSilkSkills.clearPlayer(pid);
+            MatrixArrowRecovery.clearPlayer(pid);
             ConfirmedArrow.clearPlayer(pid);
             MeleeImpulseSkills.clearPlayer(pid);
             LootingFireSeedSkills.clearPlayer(pid);
@@ -482,6 +485,7 @@ public final class MatrixRuntimeHooks {
                 RangedGuardSkills.clearPlayer(deadPlayer.getUUID());
                 RangedMendingSkills.clearPlayer(deadPlayer.getUUID());
                 RangedSilkSkills.clearPlayer(deadPlayer.getUUID());
+                MatrixArrowRecovery.clearPlayer(deadPlayer.getUUID());
                 ConfirmedArrow.clearPlayer(deadPlayer.getUUID());
                 MeleeImpulseSkills.clearPlayer(deadPlayer.getUUID());
                 LootingFireSeedSkills.clearPlayer(deadPlayer.getUUID());
@@ -537,6 +541,7 @@ public final class MatrixRuntimeHooks {
             RangedMendingSkills.tickServer(server);
             RangedSilkSkills.tickServer(server);
             ConfirmedArrow.tickServer(server);
+            MatrixArrowRecovery.tickServer(server);
             MeleeImpulseSkills.tickServer(server);
             LootingFireSeedSkills.tickServer(server);
             BurningTargetHistory.tickServer(server);

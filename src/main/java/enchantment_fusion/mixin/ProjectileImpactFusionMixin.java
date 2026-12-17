@@ -72,7 +72,9 @@ public abstract class ProjectileImpactFusionMixin implements ProjectileLaunchWea
     private void ef$observeAnyOwnerChange(@Nullable EntityReference<Entity> owner, CallbackInfo ci) {
         Projectile self = (Projectile) (Object) this;
         if (self.level() instanceof ServerLevel level) {
-            ProjectilePathTracker.observeProjectileOwner(level, self, owner == null ? null : owner.getUUID());
+            var ownerId = owner == null ? null : owner.getUUID();
+            ProjectilePathTracker.observeProjectileOwner(level, self, ownerId);
+            if (self instanceof AbstractArrow arrow) ConfirmedArrow.observeOwner(arrow, ownerId);
         }
     }
 

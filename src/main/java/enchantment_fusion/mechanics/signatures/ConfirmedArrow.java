@@ -186,6 +186,11 @@ public final class ConfirmedArrow {
         flight.append(arrow.position());
         FLIGHTS.put(arrow, flight);
     }
+    /** Any observed owner change permanently invalidates the original launch, even if later restored. */
+    public static void observeOwner(AbstractArrow arrow, @Nullable UUID owner) {
+        Flight flight = FLIGHTS.get(arrow);
+        if (flight != null && !flight.owner.equals(owner)) flight.invalid = true;
+    }
     /** Records only the exact in-world projectile, with bounded path size and discontinuity checks. */
     public static void sample(AbstractArrow arrow) {
         Flight flight = FLIGHTS.get(arrow);
@@ -221,7 +226,7 @@ public final class ConfirmedArrow {
     }
     public static @Nullable Damage beforeDamage(AbstractArrow arrow, Entity victim, DamageSource source, Vec3 location) {
         Flight flight = FLIGHTS.get(arrow);
-        if (flight == null || flight.resolved || !flight.published || !(victim instanceof LivingEntity target)
+        if (flight == null || flight.invalid || flight.resolved || !flight.published || !(victim instanceof LivingEntity target)
             || !(arrow.getOwner() instanceof ServerPlayer owner) || !valid(owner, flight)
             || owner.level() != arrow.level() || target.level() != owner.level() || owner.level().getEntity(arrow.getUUID()) != arrow
             || source.getDirectEntity() != arrow || source.getEntity() != owner || PhantomVolley.isGhost(arrow)
@@ -230,7 +235,7 @@ public final class ConfirmedArrow {
         return new Damage(flight, arrow, owner, target, location);
     }
     public static void afterDamage(@Nullable Damage damage, boolean accepted) {
-        if (damage == null || !accepted || !damage.eligible || damage.flight.resolved || FLIGHTS.get(damage.arrow) != damage.flight
+        if (damage == null || !accepted || !damage.eligible || damage.flight.invalid || damage.flight.resolved || FLIGHTS.get(damage.arrow) != damage.flight
             || damage.arrow.getOwner() != damage.owner || damage.owner.level() != damage.target.level()
             || !valid(damage.owner, damage.flight)) return;
         float loss = ConfirmedMeleeMath.actualLoss(damage.health, damage.absorption,
@@ -250,7 +255,7 @@ public final class ConfirmedArrow {
     /** Block/entity impact completes a miss only if the shot did not already produce a confirmed hit. */
     public static void impact(AbstractArrow arrow, HitResult impact) {
         Flight flight = FLIGHTS.get(arrow);
-        if (flight == null || !flight.published || !(arrow.getOwner() instanceof ServerPlayer owner) || !valid(owner, flight)
+        if (flight == null || flight.invalid || !flight.published || !(arrow.getOwner() instanceof ServerPlayer owner) || !valid(owner, flight)
             || owner.level() != arrow.level() || impact.getType() == HitResult.Type.MISS) return;
         flight.append(impact.getLocation());
         if (!flight.resolved) {
@@ -262,6 +267,18 @@ public final class ConfirmedArrow {
                 }
             }
         }
+    }
+    /**
+     * Evidence for the exact central arrow observed at a real launcher invocation and in the
+     * server world. This is not conferred by matching an owner, nearby path, or copied item.
+     * A caller must additionally recheck its own effect, pickup and permission rules.
+     */
+    public static boolean isProvenLiveLaunch(@Nullable ServerPlayer owner, @Nullable AbstractArrow arrow) {
+        if (owner == null || arrow == null) return false;
+        Flight flight = FLIGHTS.get(arrow);
+        return flight != null && flight.published && !flight.invalid && valid(owner, flight)
+            && arrow.isAlive() && arrow.level() == owner.level() && owner.level().getEntity(arrow.getUUID()) == arrow
+            && arrow.getOwner() == owner && !PhantomVolley.isGhost(arrow);
     }
     /** Latest launched, actually inserted arrow only; never falls back to an older equal item. */
     public static List<Vec3> latestPath(ServerPlayer owner, ItemStack launcher, FusedPair pair) {

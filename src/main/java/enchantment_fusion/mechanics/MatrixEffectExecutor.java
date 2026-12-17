@@ -40,6 +40,7 @@ import enchantment_fusion.mechanics.signatures.RangedSneakSkills;
 import enchantment_fusion.mechanics.signatures.RangedGuardSkills;
 import enchantment_fusion.mechanics.signatures.RangedMendingSkills;
 import enchantment_fusion.mechanics.signatures.RangedSilkSkills;
+import enchantment_fusion.mechanics.signatures.MatrixArrowRecovery;
 import enchantment_fusion.mechanics.signatures.MeleeImpulseSkills;
 import enchantment_fusion.mechanics.signatures.LootingFireSeedSkills;
 import enchantment_fusion.mechanics.signatures.EmberHarvestSkills;
@@ -653,13 +654,15 @@ public final class MatrixEffectExecutor {
                     ProjectilePathTracker.schedulePathEcho(cachedPath, 10L, 2.2F * scale, true, true);
                 }
                 pullNearbyDrops(level, player, pos, 7.0D);
-                if (target != null) {
-                    if (hostForm == HostForm.RANGED && level.getRandom().nextFloat() < 0.35F) {
-                        player.getInventory().placeItemBackInInventory(new ItemStack(Items.ARROW, 1));
-                    } else if (player.distanceToSqr(target) > 9.0D) {
-                        Vec3 tether = player.position().subtract(target.position()).normalize().scale(0.48D);
-                        target.push(tether.x, 0.18D, tether.z);
-                    }
+                // A hit commonly consumes its original arrow. Only a still-existing,
+                // launch-proven arrow may later return, after vanilla pickup conditions hold.
+                // Also offer the same chance on block impact, where a real arrow can remain.
+                boolean arrowOpportunity = hostForm == HostForm.RANGED && cachedPath != null
+                    && level.getRandom().nextFloat() < 0.35F;
+                if (arrowOpportunity) MatrixArrowRecovery.request(level, player, trajectoryPathId);
+                if (target != null && !arrowOpportunity && player.distanceToSqr(target) > 9.0D) {
+                    Vec3 tether = player.position().subtract(target.position()).normalize().scale(0.48D);
+                    target.push(tether.x, 0.18D, tether.z);
                 }
                 level.sendParticles(ParticleTypes.PORTAL, pos.x, pos.y + 0.5D, pos.z, 10, 0.3D, 0.3D, 0.3D, 0.06D);
             }
