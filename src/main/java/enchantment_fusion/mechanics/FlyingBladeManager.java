@@ -4,6 +4,7 @@ import enchantment_fusion.mechanics.ProjectilePathTracker.CachedFlightPath;
 import enchantment_fusion.mechanics.ProjectilePathTracker.PathSourceKind;
 import enchantment_fusion.mechanics.signatures.EchoPathSkills;
 import enchantment_fusion.mechanics.signatures.PiercingChainSkills;
+import enchantment_fusion.mechanics.signatures.PhantomVolley;
 import enchantment_fusion.model.TriggerType;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -519,7 +520,7 @@ public final class FlyingBladeManager {
             : EnumSet.of(TriggerType.ON_MELEE_STRIKE, TriggerType.ON_SWEEP_OR_CLEAVE);
 
         for (LivingEntity target : swept) {
-            if (!CrossDomainTransmutations.allowAttackTarget(owner, target)) {
+            if (!canAffectTarget(level, owner, target)) {
                 continue;
             }
             Integer prevHitTick = f.entityHitTick.get(target.getUUID());
@@ -590,6 +591,14 @@ public final class FlyingBladeManager {
         return (float) Math.max(5.0D, total);
     }
 
+    /** A visual sweep or proximity is not permission to hit a player, pet, villager or protected area. */
+    private static boolean canAffectTarget(ServerLevel level, ServerPlayer owner, LivingEntity target) {
+        BlockPos pos = target.blockPosition();
+        return target != owner && target.level() == level && target.isAlive()
+            && !PhantomVolley.isProtected(owner, target) && level.isInWorldBounds(pos) && level.hasChunkAt(pos)
+            && level.mayInteract(owner, pos) && CrossDomainTransmutations.allowAttackTarget(owner, target);
+    }
+
     private static LivingEntity findHomingTarget(ServerLevel level, ServerPlayer owner, Vec3 pos, Vec3 dir) {
         AABB search = AABB.ofSize(pos.add(dir.scale(3.0D)), 5.5D, 3.5D, 5.5D);
         LivingEntity best = null;
@@ -597,7 +606,7 @@ public final class FlyingBladeManager {
         for (LivingEntity mob : level.getEntitiesOfClass(
             LivingEntity.class,
             search,
-            e -> e != owner && e.isAlive() && !e.isAlliedTo(owner) && CrossDomainTransmutations.allowAttackTarget(owner, e)
+            e -> canAffectTarget(level, owner, e)
         )) {
             Vec3 delta = mob.getBoundingBox().getCenter().subtract(pos);
             double dist = delta.length();

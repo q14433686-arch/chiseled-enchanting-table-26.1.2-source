@@ -269,6 +269,10 @@ final class AcceptanceReport {
         plan("transmute-replenish", "XP/consumable replenish prepared fixture", "Not reached if setup fails.");
         plan("transmute-dropped-item", "Dropped-item safety prepared fixture", "Not reached if setup fails.");
         plan("common-harvest-provenance", "Real harvest drop provenance fixture", "Not reached if setup fails.");
+        plan("common-matrix-harvest-recall", "Prepared real block breaks, GALE/RETURN loot, wall, world border and inventory controls", "Not reached if setup fails; natural input, multiplayer and protection mods remain untested.");
+        plan("common-matrix-arrow-recall", "Prepared real bow/crossbow, original arrows, block impact and pickup controls", "Not reached if setup fails; chance, natural timing, multiplayer and other mods remain untested.");
+        plan("common-flight-resource-recall", "Prepared returning blade, damage/death, exact loot/XP, nested and protected-target controls", "Not reached if setup fails; natural flight, multiplayer and third-party protection remain untested.");
+        plan("common-recall-runtime-compat", "Recall with natural input and timing, multiplayer, restart and protection/loot/projectile mods", "Not covered by these prepared single-player fixtures.");
         plan("common-extra-mining", "Extra mining and recursion guard fixture", "Not reached if setup fails.");
         plan("common-lifeline", "Lifeline anchor checks", "Not reached if setup fails.");
         plan("15-loyalty-riptide", "Legacy loyalty/riptide fixture", "Not reached if setup fails.");

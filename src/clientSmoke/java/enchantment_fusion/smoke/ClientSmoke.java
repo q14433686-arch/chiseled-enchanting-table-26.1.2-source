@@ -515,7 +515,7 @@ public final class ClientSmoke implements ClientModInitializer {
         sp.level().setBlockAndUpdate(obstacle, Blocks.STONE.defaultBlockState());
         try {
             // A partial hit must not spend the flying sword's cooldown; its generated
-            // hit must not recursively fire another sword, and must recover nearby drops.
+            // hit must not recursively fire another sword or seize pre-existing drops.
             ItemStack qiSword = new ItemStack(Items.DIAMOND_SWORD);
             qiSword.set(FusionDataComponents.FUSED_PAIRS, FusedEnchantmentList.EMPTY.append(
                 FusedPair.clean("minecraft:sharpness", 3, "minecraft:loyalty", 3)));
@@ -535,13 +535,14 @@ public final class ClientSmoke implements ClientModInitializer {
                 require(enchantment_fusion.mechanics.ProjectilePathTracker.cachedPathCount() == 1,
                     "Partial hit must not consume the cooldown for a subsequent charged flying sword");
                 float healthBefore = zombie.getHealth();
+                var oldDropPosition = drop.position();
                 enchantment_fusion.mechanics.MatrixEffectExecutor.clearCooldowns();
                 enchantment_fusion.mechanics.FlyingBladeManager.tickServer(sp.level().getServer());
                 require(zombie.getHealth() < healthBefore, "The test flying sword must actually hit the zombie");
                 require(enchantment_fusion.mechanics.ProjectilePathTracker.cachedPathCount() == 1,
                     "A generated flying sword must not recursively fire another sword on impact");
-                require(drop.position().distanceToSqr(sp.position().add(0, 0.4D, 0)) < 0.01D,
-                    "Flying Sword Qi must return drops collected along its path");
+                require(drop.position().equals(oldDropPosition),
+                    "Flying Sword Qi must not move a pre-existing item merely because it is near the path");
             } finally {
                 zombie.discard();
                 drop.discard();
@@ -623,6 +624,9 @@ public final class ClientSmoke implements ClientModInitializer {
         var server = sp.level().getServer();
         // Independent fixtures record their own result and clean up, so one failed
         // assertion does not silently prevent unrelated checks in this process.
+        acceptance.run("common-matrix-harvest-recall", () -> MatrixHarvestRecallProbe.exercise(sp, tablePos.above(55).east(12)));
+        acceptance.run("common-matrix-arrow-recall", () -> MatrixArrowRecallProbe.exercise(sp, tablePos.above(75).east(12)));
+        acceptance.run("common-flight-resource-recall", () -> FlightResourceProbe.exercise(sp, tablePos.above(90).east(12)));
         acceptance.run("compat-aberration", () -> AberrationCompatibilityProbe.exercise(sp));
         acceptance.run("common-format", ClientSmoke::exerciseRiskFormatting);
         acceptance.run("common-config", () -> {

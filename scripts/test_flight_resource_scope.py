@@ -14,6 +14,10 @@ class FlightResourceScopeTest(unittest.TestCase):
         self.assertIn("FlightStyle.BOOMERANG_BLADE", code)
         self.assertIn('"flying_sword_qi"', code)
         self.assertIn("FlightResourceCapture.begin(level, owner, target, source, f.flightId)", code)
+        self.assertIn("if (!canAffectTarget(level, owner, target))", code)
+        self.assertIn("e -> canAffectTarget(level, owner, e)", code)
+        self.assertIn("!PhantomVolley.isProtected(owner, target)", code)
+        self.assertIn("level.mayInteract(owner, pos)", code)
         self.assertIn("accepted = target.hurtServer(level, source, finalDamage * pierceRamp)", code)
         self.assertIn("FlightResourceCapture.finish(capture, completed, accepted)", code)
 

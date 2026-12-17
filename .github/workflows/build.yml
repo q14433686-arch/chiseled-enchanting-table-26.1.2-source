@@ -62,6 +62,9 @@ jobs:
           python3 scripts/test_fusion_batch_index.py
           python3 scripts/test_silk_intercept_scope.py
           python3 scripts/test_signature_config_ranges.py
+          python3 scripts/test_matrix_arrow_recovery_scope.py
+          python3 scripts/test_event_drop_recall_scope.py
+          python3 scripts/test_flight_resource_scope.py
 
       - name: 26.3 sync and 26.1.2 boundary regression checks
         run: python3 scripts/test_sync_26_1_2.py
@@ -185,7 +188,10 @@ jobs:
       # The client itself creates a fresh disposable world. Do not boot a
       # separate dedicated game server as part of single-process acceptance.
       - name: compile disposable client integration probe
-        run: mkdir -p build-reports && ./gradlew compileClientSmokeJava -Pclient_smoke=true --console=plain 2>&1 | tee build-reports/client-smoke.log
+        run: |
+          set -o pipefail
+          mkdir -p build-reports
+          ./gradlew compileClientSmokeJava -Pclient_smoke=true --console=plain 2>&1 | tee build-reports/client-smoke.log
       - name: real client input, config save and menu integration
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
@@ -208,4 +214,4 @@ jobs:
         if: always() && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/post_ci_diagnostics.py --publish --name client-smoke-diagnostics --conclusion '${{ job.status }}' build-reports/client-smoke.log
+        run: python3 scripts/post_ci_diagnostics.py --publish --name client-smoke-diagnostics --conclusion '${{ job.status }}' build-reports/client-smoke.log run-client-smoke/acceptance-report.md

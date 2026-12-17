@@ -21,6 +21,13 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertIn('ECONOMIC BOUNDARY PASS:', summary)
             self.assertIn('CANDIDATE BOUNDARY PASS:', summary)
 
+    def test_markdown_fixture_failure_survives_long_report(self):
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / 'acceptance-report.md'
+            report.write_text('| sample | prepared scope | FAIL | exact reason |\n' + '| other | scope | SKIP | not run |\n' * 300)
+            summary = output('client', 'sha', 'failure', [report])['output']['summary']
+            self.assertIn('| sample | prepared scope | FAIL | exact reason |', summary)
+
     def test_missing_log_does_not_masquerade_as_success(self):
         result = output('compile', 'sha', 'failure', [Path('does-not-exist.log')])
         self.assertEqual('failure', result['conclusion'])
