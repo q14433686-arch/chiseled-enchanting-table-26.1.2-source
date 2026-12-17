@@ -172,9 +172,22 @@ public record CursePolicyState(UUID itemId, List<Entry> entries) {
             ? new ReadResult(ReadStatus.VALID, decoded.get()) : new ReadResult(ReadStatus.INVALID, null);
     }
 
-    /** Only replaces our namespaced tag; all unrelated custom data is copied unchanged. */
-    public CustomData write(@Nullable CustomData previous) {
+    /**
+     * Prepare a replacement only if the old policy and old/new pair lists still match.
+     * A future, corrupt or unexpectedly replaced tag is never overwritten as if legacy.
+     * This does not commit an item mutation or charge a player.
+     */
+    public Optional<CustomData> writeIfUnchanged(@Nullable CustomData previous, FusedEnchantmentList oldPairs,
+                                                  @Nullable CursePolicyState expectedOld, FusedEnchantmentList newPairs) {
+        if (oldPairs == null || newPairs == null || !matches(newPairs)) return Optional.empty();
+        ReadResult old = read(previous, oldPairs);
+        if (old.status() == ReadStatus.INVALID
+            || (expectedOld == null && old.status() != ReadStatus.ABSENT)
+            || (expectedOld != null && (old.status() != ReadStatus.VALID || !expectedOld.equals(old.state())
+                || !itemId.equals(expectedOld.itemId())))) return Optional.empty();
         Tag encoded = CODEC.encodeStart(NbtOps.INSTANCE, this).result().orElseThrow();
-        return (previous == null ? CustomData.EMPTY : previous).update(root -> root.put(STORAGE_KEY, encoded.copy()));
+        CustomData result = (previous == null ? CustomData.EMPTY : previous)
+            .update(root -> root.put(STORAGE_KEY, encoded.copy()));
+        return Optional.of(result);
     }
 }

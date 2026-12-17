@@ -24,6 +24,9 @@ class CursePolicyStateTest {
     private CursePolicyState installed() { return CursePolicyState.empty(item).install(0, installation, binding); }
     private CursePolicyState bound() { return installed().bind(0, installation, binding, owner).orElseThrow(); }
     private FusedEnchantmentList list(FusedPair... pairs) { return new FusedEnchantmentList(List.of(pairs)); }
+    private CustomData fresh(CursePolicyState policy, CustomData previous, FusedEnchantmentList pairs) {
+        return policy.writeIfUnchanged(previous, FusedEnchantmentList.EMPTY, null, pairs).orElseThrow();
+    }
 
     @Test void absentMetadataRemainsLegacyEvenWhenThePairContainsACurse() {
         assertEquals(ReadStatus.ABSENT, CursePolicyState.read(null, list(binding)).status());
@@ -36,7 +39,7 @@ class CursePolicyStateTest {
         CursePolicyState policy = bound().release(item, 0, installation, binding, owner).orElseThrow();
         CompoundTag other = new CompoundTag(); other.putString("another_mod:data", "keep");
         CompoundTag nested = new CompoundTag(); nested.putInt("value", 17); other.put("nested", nested);
-        CustomData original = CustomData.of(other), updated = policy.write(original);
+        CustomData original = CustomData.of(other), updated = fresh(policy, original, list(binding));
         assertFalse(original.copyTag().contains(CursePolicyState.STORAGE_KEY));
         assertEquals(other.get("another_mod:data"), updated.copyTag().get("another_mod:data"));
         assertEquals(other.get("nested"), updated.copyTag().get("nested"));
@@ -58,12 +61,32 @@ class CursePolicyStateTest {
     @Test void badFutureOrMismatchedMetadataIsInvalidNotLegacy() {
         CompoundTag wrongType = new CompoundTag(); wrongType.putString(CursePolicyState.STORAGE_KEY, "not a compound");
         assertEquals(ReadStatus.INVALID, CursePolicyState.read(CustomData.of(wrongType), list(binding)).status());
-        CustomData encoded = installed().write(CustomData.EMPTY);
+        CustomData encoded = fresh(installed(), CustomData.EMPTY, list(binding));
         assertEquals(ReadStatus.INVALID, CursePolicyState.read(encoded, list(vanishing)).status());
         assertEquals(ReadStatus.INVALID, CursePolicyState.read(encoded, FusedEnchantmentList.EMPTY).status());
         CompoundTag future = encoded.copyTag();
         ((CompoundTag) future.get(CursePolicyState.STORAGE_KEY)).putInt("version", CursePolicyState.VERSION + 1);
         assertEquals(ReadStatus.INVALID, CursePolicyState.read(CustomData.of(future), list(binding)).status());
+    }
+
+    @Test void storagePreparationRejectsCorruptionStaleStateAndDifferentItems() {
+        CursePolicyState oldState = bound();
+        CustomData before = fresh(oldState, CustomData.EMPTY, list(binding));
+        CursePolicyState next = oldState.release(item, 0, installation, binding, owner).orElseThrow();
+        CustomData changed = next.writeIfUnchanged(before, list(binding), oldState, list(binding)).orElseThrow();
+        assertEquals(next, CursePolicyState.read(changed, list(binding)).state());
+        assertEquals(oldState, CursePolicyState.read(before, list(binding)).state(), "preparation leaves the input untouched");
+        assertTrue(next.writeIfUnchanged(changed, list(binding), oldState, list(binding)).isEmpty(), "stale expected policy");
+        assertTrue(next.writeIfUnchanged(before, list(binding), null, list(binding)).isEmpty(), "not a legacy item");
+        assertTrue(next.writeIfUnchanged(before, list(vanishing), oldState, list(binding)).isEmpty(), "old pair changed");
+        assertTrue(next.writeIfUnchanged(before, list(binding), oldState, list(vanishing)).isEmpty(), "new pair mismatch");
+        CursePolicyState differentItem = CursePolicyState.empty(UUID.randomUUID()).install(0, UUID.randomUUID(), binding);
+        assertTrue(differentItem.writeIfUnchanged(before, list(binding), oldState, list(binding)).isEmpty());
+        CompoundTag bad = before.copyTag(); bad.putString(CursePolicyState.STORAGE_KEY, "future or corrupt");
+        CustomData corrupt = CustomData.of(bad);
+        assertTrue(next.writeIfUnchanged(corrupt, list(binding), null, list(binding)).isEmpty());
+        assertTrue(next.writeIfUnchanged(corrupt, list(binding), oldState, list(binding)).isEmpty());
+        assertEquals("future or corrupt", corrupt.copyTag().getStringOr(CursePolicyState.STORAGE_KEY, ""));
     }
 
     @Test void releaseIsBoundToItemInstallationPairAndOwnerAndCannotBeReplayed() {
