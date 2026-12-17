@@ -9,6 +9,7 @@ import enchantment_fusion.mechanics.signatures.GrapnelDurability;
 import enchantment_fusion.mechanics.signatures.ExperienceOrbCountAccess;
 import enchantment_fusion.mechanics.signatures.RangedMendingCapture;
 import enchantment_fusion.mechanics.signatures.RangedMendingSkills;
+import enchantment_fusion.mechanics.FlightResourceCapture;
 import java.util.OptionalInt;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -40,10 +41,15 @@ public abstract class ExperienceOrbDurabilityMixin implements ExperienceOrbCount
     @WrapMethod(method = "awardWithDirection")
     private static void ef$scopeAwardLoop(ServerLevel level, Vec3 position, Vec3 direction, int amount,
                                           Operation<Void> original) {
-        RangedMendingCapture.Frame frame = RangedMendingCapture.beginAwardLoop(level, position, amount);
-        boolean completed = false;
-        try { original.call(level, position, direction, amount); completed = true; }
-        finally { RangedMendingCapture.endAwardLoop(frame, completed); }
+        FlightResourceCapture.Frame flight = FlightResourceCapture.enterAwardLoop(level, position, amount);
+        RangedMendingCapture.Frame frame = null; boolean completed = false;
+        try {
+            frame = RangedMendingCapture.beginAwardLoop(level, position, amount);
+            original.call(level, position, direction, amount); completed = true;
+        } finally {
+            try { RangedMendingCapture.endAwardLoop(frame, completed); }
+            finally { FlightResourceCapture.leaveAwardLoop(flight, completed); }
+        }
     }
 
     // This is the particular allocation performed by vanilla's award loop, not any
@@ -51,12 +57,20 @@ public abstract class ExperienceOrbDurabilityMixin implements ExperienceOrbCount
     @WrapOperation(method = "awardWithDirection", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/server/level/ServerLevel;addFreshEntity(Lnet/minecraft/world/entity/Entity;)Z"))
     private static boolean ef$observeAwardInsertion(ServerLevel level, Entity entity, Operation<Boolean> original) {
-        RangedMendingCapture.Frame frame = RangedMendingCapture.beginAdd(level);
+        FlightResourceCapture.Frame flight = FlightResourceCapture.enterOrbAdd(level);
+        RangedMendingCapture.Frame frame = null;
         try {
+            frame = RangedMendingCapture.beginAdd(level);
             boolean added = original.call(level, entity);
-            if (added && entity instanceof ExperienceOrb orb) RangedMendingCapture.added(level, orb);
+            if (added && entity instanceof ExperienceOrb orb) {
+                RangedMendingCapture.added(level, orb);
+                FlightResourceCapture.orbAdded(level, orb);
+            }
             return added;
-        } finally { RangedMendingCapture.endAdd(frame); }
+        } finally {
+            try { RangedMendingCapture.endAdd(frame); }
+            finally { FlightResourceCapture.leaveOrbAdd(flight); }
+        }
     }
 
     @WrapMethod(method = "repairPlayerItems")

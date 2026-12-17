@@ -25,14 +25,13 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.level.ClipContext;
@@ -75,7 +74,6 @@ public final class FlyingBladeManager {
         final int hardMaxTicks;
         final float damageMultiplier;
         final Map<UUID, Integer> entityHitTick = new HashMap<>();
-        final List<UUID> carriedDrops = new ArrayList<>();
 
         Vec3 pos;
         Vec3 dir;
@@ -362,7 +360,6 @@ public final class FlyingBladeManager {
                         handTarget, f.dir.scale(returnSpeed), level.getGameTime(), false
                     );
                     sweepSegmentCombat(level, owner, f, prevPos, handTarget, path);
-                    deliverVacuumedDrops(level, owner, f);
                     finalizeCachedPathReactions(level, owner, f, path, handTarget);
                     onBladeCaught(level, owner, f);
                     return false;
@@ -439,9 +436,6 @@ public final class FlyingBladeManager {
         ProjectilePathTracker.checkAndTriggerCrossPathResonance(
             level, owner, activePath, Math.max(3.5F, resolveWeaponAttackDamage(f.weaponSnapshot) * 0.55F)
         );
-        if (f.style == FlightStyle.BOOMERANG_BLADE) {
-            captureAndTowDrops(level, f);
-        }
         return true;
     }
 
@@ -508,18 +502,10 @@ public final class FlyingBladeManager {
         Vec3 to,
         CachedFlightPath cachedPath
     ) {
-        // The Flying Sword Qi signature promises to bring nearby drops back. Unlike a
-        // boomerang, a linear phantom never returns, so collect along its swept path.
-        if (f.style == FlightStyle.PHANTOM_LANCE && SignaturePairs.stackHasSignature(f.weaponSnapshot, "flying_sword_qi")) {
-            AABB corridor = new AABB(from, to).inflate(2.0D, 1.6D, 2.0D);
-            for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, corridor, Entity::isAlive)) {
-                item.setNoPickUpDelay();
-                item.teleportTo(owner.getX(), owner.getY() + 0.4D, owner.getZ());
-            }
-            for (ExperienceOrb orb : level.getEntitiesOfClass(ExperienceOrb.class, corridor, Entity::isAlive)) {
-                orb.teleportTo(owner.getX(), owner.getY() + 0.4D, owner.getZ());
-            }
-        }
+        // Only loot from this very flight's accepted killing damage can be recalled;
+        // pre-existing items and XP near the swept corridor are not evidence.
+        boolean collectFlightResources = f.style == FlightStyle.BOOMERANG_BLADE
+            || (f.style == FlightStyle.PHANTOM_LANCE && SignaturePairs.stackHasSignature(f.weaponSnapshot, "flying_sword_qi"));
         List<LivingEntity> swept = ProjectilePathTracker.querySweptSegmentHostiles(level, owner, from, to, 1.25D);
         if (swept.isEmpty()) {
             return;
@@ -554,7 +540,15 @@ public final class FlyingBladeManager {
             int savedInvuln = target.invulnerableTime;
             target.invulnerableTime = 0;
             try {
-                target.hurtServer(level, level.damageSources().playerAttack(owner), finalDamage * pierceRamp);
+                DamageSource source = level.damageSources().playerAttack(owner);
+                FlightResourceCapture.Frame capture = collectFlightResources
+                    ? FlightResourceCapture.begin(level, owner, target, source, f.flightId) : null;
+                boolean accepted = false, completed = false;
+                try {
+                    accepted = target.hurtServer(level, source, finalDamage * pierceRamp); completed = true;
+                } finally {
+                    FlightResourceCapture.finish(capture, completed, accepted);
+                }
                 target.invulnerableTime = 0;
                 MatrixEffectExecutor.dispatchAcrossEquippedSlots(
                     level, owner, f.weaponSnapshot, triggers, target, target.position(), true, 1.0F,
@@ -616,38 +610,6 @@ public final class FlyingBladeManager {
             }
         }
         return best;
-    }
-
-    private static void captureAndTowDrops(ServerLevel level, ActiveFlight f) {
-        AABB pullBox = AABB.ofSize(f.pos, 4.4D, 3.2D, 4.4D);
-        for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, pullBox, Entity::isAlive)) {
-            item.setNoPickUpDelay();
-            item.setPos(f.pos.x, f.pos.y, f.pos.z);
-            if (!f.carriedDrops.contains(item.getUUID())) {
-                f.carriedDrops.add(item.getUUID());
-            }
-        }
-        for (ExperienceOrb orb : level.getEntitiesOfClass(ExperienceOrb.class, pullBox, Entity::isAlive)) {
-            orb.setPos(f.pos.x, f.pos.y, f.pos.z);
-        }
-    }
-
-    private static void deliverVacuumedDrops(ServerLevel level, ServerPlayer owner, ActiveFlight f) {
-        for (UUID dropId : f.carriedDrops) {
-            Entity ent = level.getEntity(dropId);
-            if (ent instanceof ItemEntity item && item.isAlive()) {
-                item.setNoPickUpDelay();
-                item.teleportTo(owner.getX(), owner.getY() + 0.4D, owner.getZ());
-            }
-        }
-        AABB nearBlade = AABB.ofSize(f.pos, 4.8D, 3.5D, 4.8D);
-        for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, nearBlade, Entity::isAlive)) {
-            item.setNoPickUpDelay();
-            item.teleportTo(owner.getX(), owner.getY() + 0.4D, owner.getZ());
-        }
-        for (ExperienceOrb orb : level.getEntitiesOfClass(ExperienceOrb.class, nearBlade, Entity::isAlive)) {
-            orb.teleportTo(owner.getX(), owner.getY() + 0.4D, owner.getZ());
-        }
     }
 
     private static void onBladeCaught(ServerLevel level, ServerPlayer owner, ActiveFlight f) {

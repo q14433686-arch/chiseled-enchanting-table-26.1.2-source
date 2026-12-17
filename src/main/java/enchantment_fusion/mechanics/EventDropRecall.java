@@ -19,22 +19,23 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Moves only exact, unchanged block-loot entities minted by HarvestDropCapture for a
- * successful player harvest with a recorded matrix intent. No proximity scan, teleport,
- * delay reset, target reassignment, stack insertion, or XP collection occurs here.
+ * Moves only exact, unchanged loot entities proven by a successful harvest or flight
+ * damage/death scope. No proximity scan, teleport, delay reset, target reassignment,
+ * stack insertion, or XP collection occurs here.
  */
 final class EventDropRecall {
     private static final int MAX_ROUTES = 1024, MAX_PER_OWNER = 64;
     private static final Map<ItemEntity, Route> ROUTES = new IdentityHashMap<>();
+    private record Drop(ItemEntity entity, ItemStack stack, ItemStack snapshot) {}
     private static final class Route {
         final UUID owner;
         final ResourceKey<Level> dimension;
         final BlockPos origin;
-        final HarvestDropCapture.VerifiedDrop drop;
+        final Drop drop;
         final @Nullable UUID thrower, target;
         final long born;
         Vec3 previous;
-        Route(ServerPlayer player, BlockPos origin, HarvestDropCapture.VerifiedDrop drop,
+        Route(ServerPlayer player, BlockPos origin, Drop drop,
               @Nullable UUID thrower, @Nullable UUID target) {
             this.owner = player.getUUID(); this.dimension = player.level().dimension(); this.origin = origin.immutable();
             this.drop = drop; this.thrower = thrower; this.target = target;
@@ -49,7 +50,7 @@ final class EventDropRecall {
     private static @Nullable UUID target(ItemEntity item) {
         return ((DroppedItemOwnerAccess) (Object) item).ef$pickupTarget();
     }
-    private static boolean validDrop(ServerLevel level, ServerPlayer owner, HarvestDropCapture.VerifiedDrop drop) {
+    private static boolean validDrop(ServerLevel level, ServerPlayer owner, Drop drop) {
         ItemEntity item = drop.entity(); ItemStack stack = drop.stack();
         return owner.level() == level && owner.isAlive() && !owner.isSpectator() && !owner.isCreative()
             && item.getClass() == ItemEntity.class && !item.noPhysics && item.isAlive()
@@ -61,8 +62,15 @@ final class EventDropRecall {
         return level.isInWorldBounds(pos) && level.hasChunkAt(pos) && level.mayInteract(owner, pos);
     }
 
-    /** Package-private: the private-constructor evidence can only come from the harvest observer. */
+    /** Package-private: both evidence types have private constructors in their respective observers. */
     static void offer(ServerLevel level, ServerPlayer owner, BlockPos origin, HarvestDropCapture.VerifiedDrop drop) {
+        offerVerified(level, owner, origin, new Drop(drop.entity(), drop.stack(), drop.snapshot()));
+    }
+    static void offerFlight(ServerLevel level, ServerPlayer owner, FlightResourceCapture.ItemEvidence evidence) {
+        if (!evidence.owner.equals(owner.getUUID())) return;
+        offerVerified(level, owner, evidence.origin, new Drop(evidence.entity, evidence.stack, evidence.snapshot));
+    }
+    private static void offerVerified(ServerLevel level, ServerPlayer owner, BlockPos origin, Drop drop) {
         if (ROUTES.size() >= MAX_ROUTES || ROUTES.containsKey(drop.entity()) || !validDrop(level, owner, drop)
             || !permitted(level, owner, origin) || !permitted(level, owner, drop.entity().blockPosition())
             || ROUTES.values().stream().filter(route -> route.owner.equals(owner.getUUID())).count() >= MAX_PER_OWNER) return;

@@ -152,6 +152,8 @@ public final class MatrixRuntimeHooks {
             RangedSilkSkills.clearServer();
             MatrixArrowRecovery.clearServer();
             EventDropRecall.clearServer();
+            EventOrbRecall.clearServer();
+            FlightResourceCapture.clear();
             ConfirmedArrow.clearServer();
             MeleeImpulseSkills.clearServer();
             LootingFireSeedSkills.clearServer();
@@ -244,6 +246,7 @@ public final class MatrixRuntimeHooks {
             RangedSilkSkills.clearPlayer(pid);
             MatrixArrowRecovery.clearPlayer(pid);
             EventDropRecall.clearPlayer(pid);
+            EventOrbRecall.clearPlayer(pid);
             ConfirmedArrow.clearPlayer(pid);
             MeleeImpulseSkills.clearPlayer(pid);
             LootingFireSeedSkills.clearPlayer(pid);
@@ -489,6 +492,7 @@ public final class MatrixRuntimeHooks {
                 RangedSilkSkills.clearPlayer(deadPlayer.getUUID());
                 MatrixArrowRecovery.clearPlayer(deadPlayer.getUUID());
                 EventDropRecall.clearPlayer(deadPlayer.getUUID());
+                EventOrbRecall.clearPlayer(deadPlayer.getUUID());
                 ConfirmedArrow.clearPlayer(deadPlayer.getUUID());
                 MeleeImpulseSkills.clearPlayer(deadPlayer.getUUID());
                 LootingFireSeedSkills.clearPlayer(deadPlayer.getUUID());
@@ -546,6 +550,7 @@ public final class MatrixRuntimeHooks {
             ConfirmedArrow.tickServer(server);
             MatrixArrowRecovery.tickServer(server);
             EventDropRecall.tickServer(server);
+            EventOrbRecall.tickServer(server);
             MeleeImpulseSkills.tickServer(server);
             LootingFireSeedSkills.tickServer(server);
             BurningTargetHistory.tickServer(server);
